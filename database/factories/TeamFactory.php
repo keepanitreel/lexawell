@@ -19,6 +19,7 @@ class TeamFactory extends Factory
         return [
             'name' => fake()->company(),
             'personal_team' => false,
+            'plan' => 'free',
         ];
     }
 
@@ -26,6 +27,20 @@ class TeamFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'personal_team' => true,
+        ]);
+    }
+
+    public function pro(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'plan' => 'pro',
+        ]);
+    }
+
+    public function business(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'plan' => 'business',
         ]);
     }
 }

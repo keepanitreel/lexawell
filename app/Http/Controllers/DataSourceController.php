@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreDataSourceRequest;
 use App\Jobs\IndexDocumentJob;
 use App\Models\DataSource;
+use App\Models\TeamUsage;
+use App\Services\Billing\PlanLimitService;
 use App\Services\Connectors\ConnectorFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -39,8 +41,11 @@ class DataSourceController extends Controller
         return Inertia::render('DataSources/Create');
     }
 
-    public function store(StoreDataSourceRequest $request): RedirectResponse
+    public function store(StoreDataSourceRequest $request, PlanLimitService $planLimitService): RedirectResponse
     {
+        $team = $request->user()->currentTeam();
+        $planLimitService->enforce($team, 'add_data_source');
+
         $type = $request->validated('type');
 
         $dataSource = DataSource::create([
@@ -50,6 +55,8 @@ class DataSourceController extends Controller
             'status' => 'pending',
             'configuration' => $request->validated('configuration'),
         ]);
+
+        TeamUsage::currentForTeam($team)->incrementMetric('data_sources_count');
 
         match ($type) {
             'file_upload' => $this->handleFileUpload($dataSource, $request),

@@ -8,6 +8,7 @@ import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editProfile } from '@/routes/profile';
 import { index as apiCredentials } from '@/routes/settings/api-credentials';
+import { show as showSubscription } from '@/routes/subscription';
 import { show } from '@/routes/two-factor';
 import { edit as editPassword } from '@/routes/user-password';
 import { type NavItem } from '@/types';
@@ -32,6 +33,10 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'API Credentials',
         href: apiCredentials(),
+    },
+    {
+        title: 'Subscription',
+        href: showSubscription(),
     },
 ];
 

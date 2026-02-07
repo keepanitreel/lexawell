@@ -5,10 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
+use Laravel\Cashier\Billable;
 
 class Team extends Model
 {
+    use Billable;
+
     /** @use HasFactory<\Database\Factories\TeamFactory> */
     use HasFactory;
 
@@ -19,6 +23,7 @@ class Team extends Model
         'name',
         'slug',
         'personal_team',
+        'plan',
     ];
 
     protected static function booted(): void
@@ -48,6 +53,14 @@ class Team extends Model
         return $this->belongsToMany(User::class)
             ->withPivot('role')
             ->withTimestamps();
+    }
+
+    /**
+     * @return HasOne<TeamUsage, $this>
+     */
+    public function currentUsage(): HasOne
+    {
+        return $this->hasOne(TeamUsage::class)->latestOfMany('period_start');
     }
 
     public function owner(): ?User

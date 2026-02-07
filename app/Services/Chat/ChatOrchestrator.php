@@ -8,6 +8,8 @@ use App\Models\ApiCredential;
 use App\Models\Conversation;
 use App\Models\DataSource;
 use App\Models\Message;
+use App\Models\TeamUsage;
+use App\Services\Billing\PlanLimitService;
 use App\Services\LlmProviders\LlmProviderFactory;
 use App\Services\LlmProviders\LlmResponse;
 use App\Services\LlmProviders\LlmStreamChunk;
@@ -18,11 +20,19 @@ class ChatOrchestrator
 {
     private const MAX_TOOL_ITERATIONS = 10;
 
-    public function __construct(private ToolRegistry $toolRegistry) {}
+    public function __construct(
+        private ToolRegistry $toolRegistry,
+        private PlanLimitService $planLimitService,
+    ) {}
 
     public function handleMessage(Conversation $conversation, string $userMessage): Message
     {
+        $team = $conversation->team;
+        $this->planLimitService->enforce($team, 'send_message');
+
         $userMsg = $this->storeMessage($conversation, 'user', $userMessage);
+
+        TeamUsage::currentForTeam($team)->incrementMetric('messages_sent');
 
         $agent = $conversation->agent;
         $provider = $this->resolveProvider($conversation);
@@ -70,7 +80,12 @@ class ChatOrchestrator
      */
     public function handleStreamingMessage(Conversation $conversation, string $userMessage): Generator
     {
+        $team = $conversation->team;
+        $this->planLimitService->enforce($team, 'send_message');
+
         $this->storeMessage($conversation, 'user', $userMessage);
+
+        TeamUsage::currentForTeam($team)->incrementMetric('messages_sent');
 
         $agent = $conversation->agent;
         $provider = $this->resolveProvider($conversation);

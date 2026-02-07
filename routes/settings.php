@@ -3,6 +3,7 @@
 use App\Http\Controllers\Settings\ApiCredentialController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\SubscriptionController;
 use App\Http\Controllers\Settings\TwoFactorAuthenticationController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -33,4 +34,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('settings/api-credentials', ApiCredentialController::class)
         ->only(['index', 'store', 'update', 'destroy'])
         ->names('settings.api-credentials');
+
+    Route::get('settings/subscription', [SubscriptionController::class, 'show'])
+        ->name('subscription.show');
+    Route::post('settings/subscription/checkout/{plan}', [SubscriptionController::class, 'checkout'])
+        ->name('subscription.checkout');
+    Route::get('settings/subscription/portal', [SubscriptionController::class, 'portal'])
+        ->name('subscription.portal');
 });
