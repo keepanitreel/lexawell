@@ -117,7 +117,7 @@ class DataSourceController extends Controller
 
     private function handleDatabaseSource(DataSource $dataSource): void
     {
-        $connector = ConnectorFactory::make($dataSource);
+        $connector = app(ConnectorFactory::class)->make($dataSource);
 
         if ($connector->testConnection($dataSource)) {
             $dataSource->update(['status' => 'ready']);
@@ -131,7 +131,7 @@ class DataSourceController extends Controller
 
     private function handleS3Source(DataSource $dataSource): void
     {
-        $connector = ConnectorFactory::make($dataSource);
+        $connector = app(ConnectorFactory::class)->make($dataSource);
 
         if ($connector->testConnection($dataSource)) {
             $dataSource->update(['status' => 'ready']);

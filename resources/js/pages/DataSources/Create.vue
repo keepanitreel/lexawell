@@ -3,14 +3,17 @@ import { Head, router } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ArrowRight,
+    CheckCircle2,
+    Cloud,
     Database,
     FileUp,
-    Cloud,
     HardDrive,
+    Loader2,
     Upload,
     X,
+    XCircle,
 } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -31,6 +34,25 @@ const files = ref<File[]>([]);
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
+// Database config
+const dbDriver = ref('pgsql');
+const dbHost = ref('localhost');
+const dbPort = ref(5432);
+const dbDatabase = ref('');
+const dbUsername = ref('');
+const dbPassword = ref('');
+
+// S3 config
+const s3Bucket = ref('');
+const s3Region = ref('us-east-1');
+const s3AccessKey = ref('');
+const s3SecretKey = ref('');
+const s3Prefix = ref('');
+
+// Test connection state
+const testingConnection = ref(false);
+const connectionResult = ref<{ success: boolean; message: string } | null>(null);
+
 const types = [
     {
         value: 'file_upload',
@@ -43,37 +65,75 @@ const types = [
         label: 'Database',
         description: 'Connect to a PostgreSQL, MySQL, or SQLite database.',
         icon: Database,
-        comingSoon: true,
     },
     {
         value: 'google_drive',
         label: 'Google Drive',
         description: 'Import documents from your Google Drive.',
         icon: Cloud,
-        comingSoon: true,
     },
     {
         value: 's3',
         label: 'S3 Storage',
         description: 'Connect to an Amazon S3 or compatible bucket.',
         icon: HardDrive,
-        comingSoon: true,
     },
 ];
 
-const canProceedToStep2 = computed(() => selectedType.value !== '');
+const canProceedToStep2 = computed(() => {
+    return selectedType.value !== '' && selectedType.value !== 'google_drive';
+});
+
 const canProceedToStep3 = computed(() => {
     if (selectedType.value === 'file_upload') {
         return files.value.length > 0;
     }
 
-    return true;
+    if (selectedType.value === 'database') {
+        return (
+            dbHost.value.trim().length > 0 &&
+            dbDatabase.value.trim().length > 0 &&
+            dbUsername.value.trim().length > 0 &&
+            dbPassword.value.trim().length > 0
+        );
+    }
+
+    if (selectedType.value === 's3') {
+        return (
+            s3Bucket.value.trim().length > 0 &&
+            s3Region.value.trim().length > 0 &&
+            s3AccessKey.value.trim().length > 0 &&
+            s3SecretKey.value.trim().length > 0
+        );
+    }
+
+    return false;
 });
+
 const canSubmit = computed(() => name.value.trim().length > 0);
 
+// Watch driver changes to update default port
+watch(dbDriver, (newDriver) => {
+    dbPort.value = newDriver === 'mysql' ? 3306 : 5432;
+    connectionResult.value = null;
+});
+
+// Reset connection result when type changes
+watch(selectedType, () => {
+    connectionResult.value = null;
+});
+
+// Reset connection result when any database config field changes
+watch([dbHost, dbPort, dbDatabase, dbUsername, dbPassword], () => {
+    connectionResult.value = null;
+});
+
+// Reset connection result when any S3 config field changes
+watch([s3Bucket, s3Region, s3AccessKey, s3SecretKey, s3Prefix], () => {
+    connectionResult.value = null;
+});
+
 function selectType(type: string) {
-    const typeConfig = types.find((t) => t.value === type);
-    if (typeConfig?.comingSoon) return;
     selectedType.value = type;
 }
 
@@ -103,30 +163,80 @@ function formatFileSize(bytes: number): string {
     return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
+async function testConnection() {
+    testingConnection.value = true;
+    connectionResult.value = null;
+
+    const configuration = selectedType.value === 'database'
+        ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
+        : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+
+    try {
+        const response = await fetch('/data-sources/test-connection', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({
+                type: selectedType.value,
+                configuration,
+            }),
+        });
+        connectionResult.value = await response.json();
+    } catch {
+        connectionResult.value = { success: false, message: 'Network error. Please try again.' };
+    } finally {
+        testingConnection.value = false;
+    }
+}
+
 function submit() {
     processing.value = true;
     errors.value = {};
 
-    const formData = new FormData();
-    formData.append('name', name.value);
-    formData.append('type', selectedType.value);
-    if (description.value) {
-        formData.append('description', description.value);
-    }
-    files.value.forEach((file) => {
-        formData.append('files[]', file);
-    });
+    if (selectedType.value === 'file_upload') {
+        const formData = new FormData();
+        formData.append('name', name.value);
+        formData.append('type', selectedType.value);
+        if (description.value) {
+            formData.append('description', description.value);
+        }
+        files.value.forEach((file) => {
+            formData.append('files[]', file);
+        });
 
-    router.post('/data-sources', formData, {
-        forceFormData: true,
-        onError: (errs) => {
-            errors.value = errs;
-            processing.value = false;
-        },
-        onFinish: () => {
-            processing.value = false;
-        },
-    });
+        router.post('/data-sources', formData, {
+            forceFormData: true,
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
+        });
+    } else {
+        const configuration = selectedType.value === 'database'
+            ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
+            : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+
+        router.post('/data-sources', {
+            name: name.value,
+            description: description.value || undefined,
+            type: selectedType.value,
+            configuration,
+        }, {
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
+        });
+    }
 }
 </script>
 
@@ -180,9 +290,7 @@ function submit() {
                             :class="[
                                 selectedType === type.value
                                     ? 'border-primary bg-primary/5'
-                                    : type.comingSoon
-                                      ? 'cursor-not-allowed opacity-50'
-                                      : 'hover:border-primary/30',
+                                    : 'hover:border-primary/30',
                             ]"
                             @click="selectType(type.value)"
                         >
@@ -196,12 +304,6 @@ function submit() {
                                 <div>
                                     <p class="font-medium">
                                         {{ type.label }}
-                                        <span
-                                            v-if="type.comingSoon"
-                                            class="text-muted-foreground ml-1 text-xs"
-                                        >
-                                            Coming soon
-                                        </span>
                                     </p>
                                     <p class="text-muted-foreground mt-0.5 text-sm">
                                         {{ type.description }}
@@ -224,68 +326,266 @@ function submit() {
 
                 <!-- Step 2: Configure -->
                 <div v-if="step === 2">
-                    <h2 class="mb-1 text-xl font-semibold">
-                        Upload files
-                    </h2>
-                    <p class="text-muted-foreground mb-6 text-sm">
-                        Drag and drop files or click to browse. Supported:
-                        PDF, CSV, TXT, MD, DOC, DOCX, JSON, XLSX (max 50MB
-                        each).
-                    </p>
-
-                    <div
-                        class="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border px-6 py-12 transition-colors hover:border-primary/50"
-                        @dragover.prevent
-                        @drop="handleDrop"
-                    >
-                        <Upload class="text-muted-foreground size-10" />
-                        <p class="text-muted-foreground text-sm">
-                            Drag files here or
-                            <label
-                                class="cursor-pointer font-medium text-primary underline underline-offset-4"
-                            >
-                                browse
-                                <input
-                                    type="file"
-                                    multiple
-                                    class="hidden"
-                                    accept=".pdf,.csv,.txt,.md,.doc,.docx,.json,.xlsx"
-                                    @change="handleFileSelect"
-                                />
-                            </label>
+                    <!-- File Upload -->
+                    <template v-if="selectedType === 'file_upload'">
+                        <h2 class="mb-1 text-xl font-semibold">
+                            Upload files
+                        </h2>
+                        <p class="text-muted-foreground mb-6 text-sm">
+                            Drag and drop files or click to browse. Supported:
+                            PDF, CSV, TXT, MD, DOC, DOCX, JSON, XLSX (max 50MB
+                            each).
                         </p>
-                    </div>
 
-                    <div v-if="files.length > 0" class="mt-4 space-y-2">
                         <div
-                            v-for="(file, index) in files"
-                            :key="index"
-                            class="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                            class="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border px-6 py-12 transition-colors hover:border-primary/50"
+                            @dragover.prevent
+                            @drop="handleDrop"
                         >
-                            <div class="flex items-center gap-2 truncate">
-                                <FileUp class="text-muted-foreground size-4 shrink-0" />
-                                <span class="truncate text-sm">
-                                    {{ file.name }}
-                                </span>
-                                <span class="text-muted-foreground shrink-0 text-xs">
-                                    {{ formatFileSize(file.size) }}
-                                </span>
-                            </div>
-                            <button
-                                class="text-muted-foreground hover:text-destructive"
-                                @click="removeFile(index)"
-                            >
-                                <X class="size-4" />
-                            </button>
+                            <Upload class="text-muted-foreground size-10" />
+                            <p class="text-muted-foreground text-sm">
+                                Drag files here or
+                                <label
+                                    class="cursor-pointer font-medium text-primary underline underline-offset-4"
+                                >
+                                    browse
+                                    <input
+                                        type="file"
+                                        multiple
+                                        class="hidden"
+                                        accept=".pdf,.csv,.txt,.md,.doc,.docx,.json,.xlsx"
+                                        @change="handleFileSelect"
+                                    />
+                                </label>
+                            </p>
                         </div>
-                    </div>
 
-                    <div
-                        v-if="errors['files'] || errors['files.0']"
-                        class="mt-2 text-sm text-destructive"
-                    >
-                        {{ errors['files'] || errors['files.0'] }}
-                    </div>
+                        <div v-if="files.length > 0" class="mt-4 space-y-2">
+                            <div
+                                v-for="(file, index) in files"
+                                :key="index"
+                                class="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                            >
+                                <div class="flex items-center gap-2 truncate">
+                                    <FileUp class="text-muted-foreground size-4 shrink-0" />
+                                    <span class="truncate text-sm">
+                                        {{ file.name }}
+                                    </span>
+                                    <span class="text-muted-foreground shrink-0 text-xs">
+                                        {{ formatFileSize(file.size) }}
+                                    </span>
+                                </div>
+                                <button
+                                    class="text-muted-foreground hover:text-destructive"
+                                    @click="removeFile(index)"
+                                >
+                                    <X class="size-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="errors['files'] || errors['files.0']"
+                            class="mt-2 text-sm text-destructive"
+                        >
+                            {{ errors['files'] || errors['files.0'] }}
+                        </div>
+                    </template>
+
+                    <!-- Database -->
+                    <template v-else-if="selectedType === 'database'">
+                        <h2 class="mb-1 text-xl font-semibold">
+                            Configure database connection
+                        </h2>
+                        <p class="text-muted-foreground mb-6 text-sm">
+                            Provide your database credentials. The connection will be read-only to keep your data safe.
+                        </p>
+
+                        <div class="space-y-4">
+                            <div>
+                                <Label for="db-driver">Driver</Label>
+                                <select
+                                    id="db-driver"
+                                    v-model="dbDriver"
+                                    class="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs mt-1.5"
+                                >
+                                    <option value="mysql">MySQL</option>
+                                    <option value="pgsql">PostgreSQL</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <Label for="db-host">Host</Label>
+                                <Input
+                                    id="db-host"
+                                    v-model="dbHost"
+                                    placeholder="localhost"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="db-port">Port</Label>
+                                <Input
+                                    id="db-port"
+                                    v-model="dbPort"
+                                    type="number"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="db-database">Database</Label>
+                                <Input
+                                    id="db-database"
+                                    v-model="dbDatabase"
+                                    placeholder="my_database"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="db-username">Username</Label>
+                                <Input
+                                    id="db-username"
+                                    v-model="dbUsername"
+                                    placeholder="db_user"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="db-password">Password</Label>
+                                <Input
+                                    id="db-password"
+                                    v-model="dbPassword"
+                                    type="password"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Button
+                                    variant="outline"
+                                    :disabled="testingConnection"
+                                    @click="testConnection"
+                                >
+                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                    Test Connection
+                                </Button>
+
+                                <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
+                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
+                                    <XCircle v-else class="size-4 text-destructive" />
+                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                        {{ connectionResult.message }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- S3 -->
+                    <template v-else-if="selectedType === 's3'">
+                        <h2 class="mb-1 text-xl font-semibold">
+                            Configure S3 connection
+                        </h2>
+                        <p class="text-muted-foreground mb-6 text-sm">
+                            Provide your S3 bucket credentials. We will index the files in your bucket for search.
+                        </p>
+
+                        <div class="space-y-4">
+                            <div>
+                                <Label for="s3-bucket">Bucket</Label>
+                                <Input
+                                    id="s3-bucket"
+                                    v-model="s3Bucket"
+                                    placeholder="my-bucket"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="s3-region">Region</Label>
+                                <Input
+                                    id="s3-region"
+                                    v-model="s3Region"
+                                    placeholder="us-east-1"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="s3-access-key">Access Key</Label>
+                                <Input
+                                    id="s3-access-key"
+                                    v-model="s3AccessKey"
+                                    placeholder="AKIA..."
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="s3-secret-key">Secret Key</Label>
+                                <Input
+                                    id="s3-secret-key"
+                                    v-model="s3SecretKey"
+                                    type="password"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Label for="s3-prefix">
+                                    Prefix
+                                    <span class="text-muted-foreground">(optional)</span>
+                                </Label>
+                                <Input
+                                    id="s3-prefix"
+                                    v-model="s3Prefix"
+                                    placeholder="e.g. documents/"
+                                    class="mt-1.5"
+                                />
+                            </div>
+
+                            <div>
+                                <Button
+                                    variant="outline"
+                                    :disabled="testingConnection"
+                                    @click="testConnection"
+                                >
+                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                    Test Connection
+                                </Button>
+
+                                <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
+                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
+                                    <XCircle v-else class="size-4 text-destructive" />
+                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                        {{ connectionResult.message }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Google Drive (placeholder) -->
+                    <template v-else-if="selectedType === 'google_drive'">
+                        <h2 class="mb-1 text-xl font-semibold">
+                            Connect Google Drive
+                        </h2>
+
+                        <Card class="mt-6">
+                            <CardContent class="flex flex-col items-center gap-4 p-8 text-center">
+                                <div class="bg-muted flex size-14 items-center justify-center rounded-full">
+                                    <Cloud class="text-muted-foreground size-7" />
+                                </div>
+                                <p class="text-muted-foreground text-sm">
+                                    Google Drive integration is coming soon. OAuth setup will be available in a future update.
+                                </p>
+                            </CardContent>
+                        </Card>
+                    </template>
 
                     <div class="mt-6 flex justify-between">
                         <Button variant="outline" @click="step = 1">

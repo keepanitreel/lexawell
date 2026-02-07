@@ -87,7 +87,7 @@ class DatabaseConnector implements DataSourceConnector
         $dsn = match ($config['driver']) {
             'mysql' => "mysql:host={$config['host']};port={$config['port']};dbname={$config['database']}",
             'pgsql' => "pgsql:host={$config['host']};port={$config['port']};dbname={$config['database']}",
-            default => throw new PDOException("Unsupported database driver: {$config['driver']}"),
+            default => throw new \InvalidArgumentException("Unsupported database driver: {$config['driver']}"),
         };
 
         $pdo = new PDO($dsn, $config['username'], $config['password'], [

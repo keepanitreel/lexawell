@@ -2,7 +2,6 @@
 
 use App\Models\DataSource;
 use App\Models\Team;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
@@ -11,16 +10,6 @@ beforeEach(function () {
     Storage::fake('local');
     Bus::fake();
 });
-
-function createUserWithTeam(string $role = 'owner'): array
-{
-    $user = User::factory()->create();
-    $team = Team::factory()->create();
-    $team->users()->attach($user->id, ['role' => $role]);
-    session(['current_team_id' => $team->id]);
-
-    return [$user, $team];
-}
 
 test('user can view data sources index', function () {
     [$user, $team] = createUserWithTeam();

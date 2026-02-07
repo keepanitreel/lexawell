@@ -41,7 +41,12 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function createUserWithTeam(string $role = 'owner'): array
 {
-    // ..
+    $user = \App\Models\User::factory()->create();
+    $team = \App\Models\Team::factory()->create();
+    $team->users()->attach($user->id, ['role' => $role]);
+    session(['current_team_id' => $team->id]);
+
+    return [$user, $team];
 }

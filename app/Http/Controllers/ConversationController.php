@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SendMessageRequest;
+use App\Http\Requests\StoreConversationRequest;
+use App\Models\Agent;
+use App\Models\Conversation;
+use App\Services\Chat\ChatOrchestrator;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ConversationController extends Controller
+{
+    public function index(): Response
+    {
+        $conversations = Conversation::query()
+            ->where('user_id', Auth::id())
+            ->with('agent:id,name,icon')
+            ->withCount('messages')
+            ->latest()
+            ->get();
+
+        return Inertia::render('Conversations/Index', [
+            'conversations' => $conversations,
+        ]);
+    }
+
+    public function store(StoreConversationRequest $request): RedirectResponse
+    {
+        $agent = Agent::findOrFail($request->validated('agent_id'));
+
+        $conversation = Conversation::create([
+            'user_id' => Auth::id(),
+            'agent_id' => $agent->id,
+            'title' => $request->validated('title') ?? $agent->name.' conversation',
+        ]);
+
+        return redirect()->route('conversations.show', $conversation);
+    }
+
+    public function show(Conversation $conversation): Response
+    {
+        $conversation->load(['agent:id,name,icon,slug', 'messages' => fn ($q) => $q->orderBy('created_at')]);
+
+        $agents = Agent::where('is_active', true)->get(['id', 'name', 'slug', 'icon', 'description']);
+
+        return Inertia::render('Conversations/Show', [
+            'conversation' => $conversation,
+            'agents' => $agents,
+        ]);
+    }
+
+    public function sendMessage(SendMessageRequest $request, Conversation $conversation, ChatOrchestrator $orchestrator): StreamedResponse
+    {
+        $userMessage = $request->validated('message');
+
+        return new StreamedResponse(function () use ($conversation, $userMessage, $orchestrator) {
+            foreach ($orchestrator->handleStreamingMessage($conversation, $userMessage) as $event) {
+                echo 'data: '.json_encode($event)."\n\n";
+
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+
+                flush();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+}
