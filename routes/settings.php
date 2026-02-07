@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\ApiCredentialController;
+use App\Http\Controllers\Settings\AuditLogController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SubscriptionController;
@@ -33,7 +34,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('settings/api-credentials', ApiCredentialController::class)
         ->only(['index', 'store', 'update', 'destroy'])
-        ->names('settings.api-credentials');
+        ->names('settings.api-credentials')
+        ->middleware('throttle:api-credentials');
 
     Route::get('settings/subscription', [SubscriptionController::class, 'show'])
         ->name('subscription.show');
@@ -41,4 +43,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('subscription.checkout');
     Route::get('settings/subscription/portal', [SubscriptionController::class, 'portal'])
         ->name('subscription.portal');
+
+    Route::get('settings/audit-log', [AuditLogController::class, 'index'])
+        ->name('settings.audit-log');
 });

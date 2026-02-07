@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DataSourceController;
+use App\Http\Controllers\TaskGroupController;
 use App\Http\Controllers\TestConnectionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -18,7 +19,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return Inertia::render('Dashboard');
     })->name('dashboard');
 
-    Route::post('data-sources/test-connection', TestConnectionController::class)->name('data-sources.test-connection');
+    Route::post('data-sources/test-connection', TestConnectionController::class)
+        ->middleware('throttle:test-connection')
+        ->name('data-sources.test-connection');
 
     Route::resource('data-sources', DataSourceController::class)
         ->only(['index', 'show', 'create', 'store', 'destroy']);
@@ -28,7 +31,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('conversations', ConversationController::class)
         ->only(['index', 'store', 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])
+        ->middleware('throttle:chat-message')
         ->name('conversations.message');
+
+    Route::resource('task-groups', TaskGroupController::class);
+    Route::post('task-groups/{task_group}/start', [TaskGroupController::class, 'start'])
+        ->name('task-groups.start');
 });
 
 require __DIR__.'/settings.php';

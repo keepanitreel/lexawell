@@ -7,6 +7,7 @@ use App\Http\Requests\StoreConversationRequest;
 use App\Models\Agent;
 use App\Models\Conversation;
 use App\Services\Chat\ChatOrchestrator;
+use App\Services\Security\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -42,6 +43,8 @@ class ConversationController extends Controller
             'agent_id' => $agent->id,
             'title' => $request->validated('title') ?? $agent->name.' conversation',
         ]);
+
+        app(AuditService::class)->logCreated($conversation, 'conversation.created');
 
         return redirect()->route('conversations.show', $conversation);
     }

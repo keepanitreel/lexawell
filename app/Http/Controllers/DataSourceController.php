@@ -8,6 +8,7 @@ use App\Models\DataSource;
 use App\Models\TeamUsage;
 use App\Services\Billing\PlanLimitService;
 use App\Services\Connectors\ConnectorFactory;
+use App\Services\Security\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -58,6 +59,8 @@ class DataSourceController extends Controller
 
         TeamUsage::currentForTeam($team)->incrementMetric('data_sources_count');
 
+        app(AuditService::class)->logCreated($dataSource, 'data_source.created');
+
         match ($type) {
             'file_upload' => $this->handleFileUpload($dataSource, $request),
             'database' => $this->handleDatabaseSource($dataSource),
@@ -87,6 +90,8 @@ class DataSourceController extends Controller
 
     public function destroy(DataSource $dataSource): RedirectResponse
     {
+        app(AuditService::class)->logDeleted($dataSource, 'data_source.deleted');
+
         $storagePath = "data-sources/{$dataSource->team_id}/{$dataSource->id}";
 
         if (Storage::disk('local')->exists($storagePath)) {

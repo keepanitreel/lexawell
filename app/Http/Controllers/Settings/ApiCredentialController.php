@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\StoreApiCredentialRequest;
 use App\Http\Requests\Settings\UpdateApiCredentialRequest;
 use App\Models\ApiCredential;
+use App\Services\Security\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -55,7 +56,9 @@ class ApiCredentialController extends Controller
                 ->update(['is_default' => false]);
         }
 
-        ApiCredential::query()->create($validated);
+        $credential = ApiCredential::query()->create($validated);
+
+        app(AuditService::class)->logCreated($credential, 'credential.created');
 
         return back();
     }
@@ -88,6 +91,8 @@ class ApiCredentialController extends Controller
     public function destroy(ApiCredential $apiCredential): RedirectResponse
     {
         Gate::authorize('delete', $apiCredential);
+
+        app(AuditService::class)->logDeleted($apiCredential, 'credential.deleted');
 
         $apiCredential->delete();
 

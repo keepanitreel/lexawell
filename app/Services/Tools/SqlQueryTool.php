@@ -21,8 +21,10 @@ class SqlQueryTool implements ToolInterface
         'CREATE',
         'TRUNCATE',
         'REPLACE',
+        'MERGE',
         'GRANT',
         'REVOKE',
+        'CALL',
         'EXEC',
         'EXECUTE',
     ];
@@ -138,6 +140,14 @@ class SqlQueryTool implements ToolInterface
         $cleaned = preg_replace('/--.*$/m', '', $query);
         $cleaned = preg_replace('/\/\*.*?\*\//s', '', $cleaned);
         $cleaned = trim($cleaned);
+
+        // Block multi-statement queries (semicolons)
+        if (str_contains($cleaned, ';')) {
+            $afterSemicolon = trim(substr($cleaned, strpos($cleaned, ';') + 1));
+            if ($afterSemicolon !== '') {
+                return false;
+            }
+        }
 
         // Check if query starts with SELECT, SHOW, DESCRIBE, or EXPLAIN
         if (! preg_match('/^\s*(SELECT|SHOW|DESCRIBE|EXPLAIN)\b/i', $cleaned)) {
