@@ -22,6 +22,7 @@ class StoreDataSourceRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'ai_context' => ['nullable', 'string', 'max:5000'],
             'type' => ['required', 'string', 'in:file_upload,google_drive,database,s3'],
             'files' => ['required_if:type,file_upload', 'array'],
             'files.*' => ['file', 'max:51200', 'mimes:pdf,csv,txt,md,doc,docx,json,xlsx'],

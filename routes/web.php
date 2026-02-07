@@ -24,7 +24,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('data-sources.test-connection');
 
     Route::resource('data-sources', DataSourceController::class)
-        ->only(['index', 'show', 'create', 'store', 'destroy']);
+        ->only(['index', 'show', 'create', 'store', 'edit', 'update', 'destroy']);
     Route::post('data-sources/{data_source}/reindex', [DataSourceController::class, 'reindex'])
         ->name('data-sources.reindex');
 

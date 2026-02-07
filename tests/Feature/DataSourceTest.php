@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
+    $this->withoutVite();
     Storage::fake('local');
     Bus::fake();
 });
@@ -182,4 +183,77 @@ test('validation rejects invalid file types', function () {
     $response->assertSessionHasErrors('files.0');
 
     expect(DataSource::count())->toBe(0);
+});
+
+test('user can view edit page for a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create(['team_id' => $team->id]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->get(route('data-sources.edit', $dataSource));
+
+    $response->assertSuccessful();
+    $response->assertInertia(fn ($page) => $page
+        ->component('DataSources/Edit')
+        ->has('dataSource')
+    );
+});
+
+test('user can update a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create([
+        'team_id' => $team->id,
+        'name' => 'Old Name',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('data-sources.update', $dataSource), [
+            'name' => 'New Name',
+            'description' => 'Updated description',
+            'ai_context' => 'The users table has email and name columns.',
+        ]);
+
+    $response->assertRedirect(route('data-sources.show', $dataSource));
+
+    $dataSource->refresh();
+    expect($dataSource->name)->toBe('New Name')
+        ->and($dataSource->description)->toBe('Updated description')
+        ->and($dataSource->ai_context)->toBe('The users table has email and name columns.');
+});
+
+test('ai_context can be stored when creating a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $files = [
+        UploadedFile::fake()->create('document.pdf', 1024, 'application/pdf'),
+    ];
+
+    $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Test Source',
+            'type' => 'file_upload',
+            'files' => $files,
+            'ai_context' => 'This contains product documentation.',
+        ]);
+
+    $dataSource = DataSource::first();
+    expect($dataSource->ai_context)->toBe('This contains product documentation.');
+});
+
+test('ai_context validation rejects content over 5000 characters', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('data-sources.update', DataSource::factory()->create(['team_id' => $team->id])), [
+            'name' => 'Test',
+            'ai_context' => str_repeat('a', 5001),
+        ]);
+
+    $response->assertSessionHasErrors('ai_context');
 });

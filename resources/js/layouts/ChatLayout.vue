@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import { SidebarInset } from '@/components/ui/sidebar';
-import { ref } from 'vue';
 
 const contextPanelOpen = ref(false);
 

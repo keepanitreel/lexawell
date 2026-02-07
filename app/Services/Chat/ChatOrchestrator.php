@@ -105,12 +105,15 @@ class ChatOrchestrator
                 /** @var LlmStreamChunk $chunk */
                 if ($chunk->contentDelta) {
                     $fullContent .= $chunk->contentDelta;
-                    yield ['type' => 'content', 'content' => $chunk->contentDelta];
+                    yield ['type' => 'content_delta', 'content' => $chunk->contentDelta];
                 }
 
                 if ($chunk->toolCall) {
                     $this->accumulateToolCall($toolCalls, $chunk->toolCall);
-                    yield ['type' => 'tool_call', 'metadata' => $chunk->toolCall];
+
+                    if (! empty($chunk->toolCall['name'])) {
+                        yield ['type' => 'tool_call', 'tool' => $chunk->toolCall['name']];
+                    }
                 }
 
                 if ($chunk->inputTokens) {
@@ -127,7 +130,7 @@ class ChatOrchestrator
 
                 foreach ($toolCalls as $toolCall) {
                     $result = $this->executeSingleToolCall($conversation, $toolCall);
-                    yield ['type' => 'tool_result', 'content' => $result->content, 'metadata' => ['tool' => $toolCall['name'] ?? '']];
+                    yield ['type' => 'tool_result', 'result' => $result->content, 'tool' => $toolCall['name'] ?? ''];
                 }
 
                 $iterations++;
@@ -140,12 +143,12 @@ class ChatOrchestrator
             $conversation->increment('total_input_tokens', $inputTokens);
             $conversation->increment('total_output_tokens', $outputTokens);
 
-            yield ['type' => 'done', 'content' => ''];
+            yield ['type' => 'message_complete', 'content' => ''];
 
             return;
         }
 
-        yield ['type' => 'done', 'content' => 'Maximum tool iterations reached.'];
+        yield ['type' => 'message_complete', 'content' => 'Maximum tool iterations reached.'];
     }
 
     private function storeMessage(
@@ -201,14 +204,50 @@ class ChatOrchestrator
         $dataSources = DataSource::withoutGlobalScopes()
             ->where('team_id', $conversation->team_id)
             ->where('status', 'ready')
-            ->get(['id', 'name', 'type', 'description']);
+            ->get(['id', 'name', 'type', 'description', 'ai_context', 'schema_cache']);
 
         if ($dataSources->isNotEmpty()) {
             $catalog = $dataSources->map(fn ($ds) => "- [{$ds->type}] {$ds->name} (ID: {$ds->id}): {$ds->description}")->join("\n");
             $prompt .= "\n\nAvailable data sources:\n{$catalog}";
+
+            foreach ($dataSources as $ds) {
+                $schemaSection = $this->formatSchemaForPrompt($ds);
+                if ($schemaSection) {
+                    $prompt .= "\n\n{$schemaSection}";
+                }
+            }
         }
 
         return $prompt;
+    }
+
+    private function formatSchemaForPrompt(DataSource $dataSource): ?string
+    {
+        if ($dataSource->type !== 'database') {
+            return null;
+        }
+
+        $parts = [];
+
+        if (! empty($dataSource->schema_cache['tables'])) {
+            $schemaLines = ["Schema for \"{$dataSource->name}\" (ID: {$dataSource->id}):"];
+
+            foreach ($dataSource->schema_cache['tables'] as $tableName => $tableInfo) {
+                $schemaLines[] = "  Table: {$tableName}";
+                foreach ($tableInfo['columns'] ?? [] as $column) {
+                    $nullable = $column['nullable'] ? 'nullable' : 'not null';
+                    $schemaLines[] = "    - {$column['name']} ({$column['type']}, {$nullable})";
+                }
+            }
+
+            $parts[] = implode("\n", $schemaLines);
+        }
+
+        if ($dataSource->ai_context) {
+            $parts[] = "Context provided by the data owner:\n{$dataSource->ai_context}";
+        }
+
+        return ! empty($parts) ? implode("\n\n", $parts) : null;
     }
 
     /**
@@ -266,14 +305,26 @@ class ChatOrchestrator
      */
     private function storeAssistantToolCallsRaw(Conversation $conversation, int $agentId, string $content, array $toolCalls): void
     {
-        $formatted = array_map(fn (array $tc) => [
-            'id' => $tc['id'] ?? '',
-            'type' => 'function',
-            'function' => [
-                'name' => $tc['name'] ?? '',
-                'arguments' => json_encode($tc['arguments'] ?? []),
-            ],
-        ], $toolCalls);
+        $formatted = array_map(function (array $tc) {
+            $arguments = $tc['arguments'] ?? [];
+
+            // Arguments from streaming are already a JSON string; don't double-encode
+            if (is_string($arguments)) {
+                $decoded = json_decode($arguments, true);
+                $argumentsJson = $decoded !== null ? $arguments : json_encode([]);
+            } else {
+                $argumentsJson = json_encode($arguments);
+            }
+
+            return [
+                'id' => $tc['id'] ?? '',
+                'type' => 'function',
+                'function' => [
+                    'name' => $tc['name'] ?? '',
+                    'arguments' => $argumentsJson,
+                ],
+            ];
+        }, $toolCalls);
 
         $this->storeMessage(
             $conversation,

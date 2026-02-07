@@ -84,7 +84,7 @@ class ConversationController extends Controller
 
                     flush();
                 }
-            } catch (\RuntimeException $e) {
+            } catch (\Throwable $e) {
                 echo 'data: '.json_encode(['type' => 'error', 'message' => $e->getMessage()])."\n\n";
 
                 if (ob_get_level() > 0) {

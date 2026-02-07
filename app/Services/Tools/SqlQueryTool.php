@@ -121,8 +121,10 @@ class SqlQueryTool implements ToolInterface
             $rows = array_map(fn ($row) => (array) $row, $results);
             $columns = ! empty($rows) ? array_keys($rows[0]) : [];
 
+            $content = $this->formatResultsForLlm($columns, $rows);
+
             return ToolResult::success(
-                'Query returned '.count($rows).' row(s).',
+                $content,
                 ['columns' => $columns, 'rows' => $rows, 'row_count' => count($rows)],
                 'table',
             );
@@ -132,6 +134,49 @@ class SqlQueryTool implements ToolInterface
             // Clean up the dynamic connection
             \Illuminate\Support\Facades\DB::purge($connectionName ?? '');
         }
+    }
+
+    /**
+     * Format query results as a readable table for the LLM.
+     *
+     * @param  list<string>  $columns
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function formatResultsForLlm(array $columns, array $rows): string
+    {
+        $rowCount = count($rows);
+
+        if ($rowCount === 0) {
+            return 'Query returned 0 rows.';
+        }
+
+        $lines = ["Query returned {$rowCount} row(s).", ''];
+
+        // Column headers
+        $lines[] = implode(' | ', $columns);
+        $lines[] = implode(' | ', array_map(fn ($col) => str_repeat('-', max(strlen($col), 3)), $columns));
+
+        // Data rows (cap at 50 for prompt size)
+        $displayRows = array_slice($rows, 0, 50);
+        foreach ($displayRows as $row) {
+            $values = array_map(function ($value) {
+                if ($value === null) {
+                    return 'NULL';
+                }
+
+                $str = (string) $value;
+
+                // Truncate very long cell values
+                return strlen($str) > 100 ? substr($str, 0, 100).'...' : $str;
+            }, $row);
+            $lines[] = implode(' | ', $values);
+        }
+
+        if ($rowCount > 50) {
+            $lines[] = '... and '.($rowCount - 50).' more rows';
+        }
+
+        return implode("\n", $lines);
     }
 
     private function isReadOnly(string $query): bool

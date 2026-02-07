@@ -10,9 +10,10 @@ test('user can create a database data source', function () {
 
     $mockConnector = Mockery::mock(DataSourceConnector::class);
     $mockConnector->shouldReceive('testConnection')->once()->andReturn(true);
+    $mockConnector->shouldReceive('getMetadata')->once()->andReturn(['tables' => []]);
 
     $this->mock(ConnectorFactory::class, function ($mock) use ($mockConnector) {
-        $mock->shouldReceive('make')->once()->andReturn($mockConnector);
+        $mock->shouldReceive('make')->twice()->andReturn($mockConnector);
     });
 
     $response = $this->actingAs($user)
@@ -108,9 +109,10 @@ test('database configuration is stored encrypted', function () {
 
     $mockConnector = Mockery::mock(DataSourceConnector::class);
     $mockConnector->shouldReceive('testConnection')->once()->andReturn(true);
+    $mockConnector->shouldReceive('getMetadata')->once()->andReturn(['tables' => []]);
 
     $this->mock(ConnectorFactory::class, function ($mock) use ($mockConnector) {
-        $mock->shouldReceive('make')->once()->andReturn($mockConnector);
+        $mock->shouldReceive('make')->twice()->andReturn($mockConnector);
     });
 
     $this->actingAs($user)

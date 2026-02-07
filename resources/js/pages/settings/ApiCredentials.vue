@@ -232,7 +232,9 @@ function deleteCredential(credential: Credential) {
                                         Default
                                     </Badge>
                                 </div>
-                                <p class="font-mono text-xs text-muted-foreground">
+                                <p
+                                    class="font-mono text-xs text-muted-foreground truncate"
+                                >
                                     {{ credential.masked_key }}
                                 </p>
                             </div>

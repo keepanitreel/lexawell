@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreDataSourceRequest;
+use App\Http\Requests\UpdateDataSourceRequest;
 use App\Jobs\IndexDocumentJob;
 use App\Models\DataSource;
 use App\Models\TeamUsage;
@@ -55,6 +56,7 @@ class DataSourceController extends Controller
             'type' => $type,
             'status' => 'pending',
             'configuration' => $request->validated('configuration'),
+            'ai_context' => $request->validated('ai_context'),
         ]);
 
         TeamUsage::currentForTeam($team)->incrementMetric('data_sources_count');
@@ -71,6 +73,25 @@ class DataSourceController extends Controller
 
         return redirect()->route('data-sources.show', $dataSource)
             ->with('success', 'Data source created successfully.');
+    }
+
+    public function edit(DataSource $dataSource): Response
+    {
+        return Inertia::render('DataSources/Edit', [
+            'dataSource' => $dataSource,
+        ]);
+    }
+
+    public function update(UpdateDataSourceRequest $request, DataSource $dataSource): RedirectResponse
+    {
+        $dataSource->update([
+            'name' => $request->validated('name'),
+            'description' => $request->validated('description'),
+            'ai_context' => $request->validated('ai_context'),
+        ]);
+
+        return redirect()->route('data-sources.show', $dataSource)
+            ->with('success', 'Data source updated successfully.');
     }
 
     public function reindex(DataSource $dataSource): RedirectResponse
@@ -133,6 +154,7 @@ class DataSourceController extends Controller
 
         if ($connector->testConnection($dataSource)) {
             $dataSource->update(['status' => 'ready']);
+            $dataSource->refreshSchemaCache();
         } else {
             $dataSource->update([
                 'status' => 'failed',

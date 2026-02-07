@@ -30,6 +30,7 @@ const step = ref(1);
 const selectedType = ref('');
 const name = ref('');
 const description = ref('');
+const aiContext = ref('');
 const files = ref<File[]>([]);
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
@@ -213,6 +214,7 @@ function submit() {
             description: description.value || undefined,
             type: selectedType.value,
             configuration,
+            ai_context: aiContext.value || undefined,
         }, {
             onError: (errs) => {
                 errors.value = errs;
@@ -630,6 +632,29 @@ function submit() {
                                 class="mt-1 text-sm text-destructive"
                             >
                                 {{ errors.description }}
+                            </p>
+                        </div>
+
+                        <div v-if="selectedType === 'database' || selectedType === 's3'">
+                            <Label for="ai-context">
+                                Help the AI understand your data
+                                <span class="text-muted-foreground">(optional)</span>
+                            </Label>
+                            <textarea
+                                id="ai-context"
+                                v-model="aiContext"
+                                rows="4"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground flex w-full rounded-md border px-3 py-2 text-sm shadow-xs mt-1.5 resize-y"
+                                placeholder="Describe your tables, columns, relationships, and any domain-specific terminology. For example: 'The vins table stores vehicle identification numbers. created_at is when the record was added. The dealers table links to vins via dealer_id.'"
+                            />
+                            <p class="text-muted-foreground mt-1.5 text-xs">
+                                This context helps the AI write accurate queries. You can update this anytime from the edit page.
+                            </p>
+                            <p
+                                v-if="errors.ai_context"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.ai_context }}
                             </p>
                         </div>
                     </div>

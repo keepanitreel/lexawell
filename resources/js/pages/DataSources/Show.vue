@@ -7,6 +7,7 @@ import {
     Cloud,
     HardDrive,
     FileText,
+    Pencil,
     Trash2,
 } from 'lucide-vue-next';
 import { Badge } from '@/components/ui/badge';
@@ -126,6 +127,12 @@ function deleteDataSource() {
                     <Badge :variant="statusVariant(dataSource.status)">
                         {{ dataSource.status }}
                     </Badge>
+                    <Button variant="outline" size="sm" as-child>
+                        <Link :href="`/data-sources/${dataSource.id}/edit`">
+                            <Pencil class="mr-2 size-4" />
+                            Edit
+                        </Link>
+                    </Button>
                     <Button variant="destructive" size="sm" @click="deleteDataSource">
                         <Trash2 class="mr-2 size-4" />
                         Delete
