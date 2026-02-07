@@ -1,25 +1,46 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import AppLayout from '@/layouts/AppLayout.vue';
+import { Head, router } from '@inertiajs/vue3';
+import AgentSelector from '@/components/chat/AgentSelector.vue';
+import ChatSidebar from '@/components/chat/ChatSidebar.vue';
+import ChatLayout from '@/layouts/ChatLayout.vue';
+import { index as conversationsIndex } from '@/routes/conversations';
 
-defineProps<{
+const props = defineProps<{
     conversations: Array<{
         id: number;
         title: string;
         status: string;
         agent: { id: number; name: string; icon: string } | null;
         messages_count: number;
+        created_at: string;
+        updated_at: string;
+    }>;
+    agents: Array<{
+        id: number;
+        name: string;
+        slug: string;
+        icon: string;
+        description: string;
+        supported_data_source_types?: string[] | null;
     }>;
 }>();
+
+function handleNewConversation() {
+    router.visit(conversationsIndex.url());
+}
 </script>
 
 <template>
     <Head title="Conversations" />
 
-    <AppLayout>
-        <div class="p-6">
-            <h1 class="text-2xl font-bold text-white">Conversations</h1>
-            <p class="mt-2 text-zinc-400">Chat interface coming in the frontend phase.</p>
-        </div>
-    </AppLayout>
+    <ChatLayout>
+        <template #sidebar>
+            <ChatSidebar
+                :conversations="conversations"
+                @new-conversation="handleNewConversation"
+            />
+        </template>
+
+        <AgentSelector :agents="agents" />
+    </ChatLayout>
 </template>

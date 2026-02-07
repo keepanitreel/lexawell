@@ -24,8 +24,12 @@ class ConversationController extends Controller
             ->latest()
             ->get();
 
+        $agents = Agent::where('is_active', true)
+            ->get(['id', 'name', 'slug', 'icon', 'description', 'supported_data_source_types']);
+
         return Inertia::render('Conversations/Index', [
             'conversations' => $conversations,
+            'agents' => $agents,
         ]);
     }
 
@@ -46,10 +50,18 @@ class ConversationController extends Controller
     {
         $conversation->load(['agent:id,name,icon,slug', 'messages' => fn ($q) => $q->orderBy('created_at')]);
 
+        $conversations = Conversation::query()
+            ->where('user_id', Auth::id())
+            ->with('agent:id,name,icon')
+            ->withCount('messages')
+            ->latest()
+            ->get();
+
         $agents = Agent::where('is_active', true)->get(['id', 'name', 'slug', 'icon', 'description']);
 
         return Inertia::render('Conversations/Show', [
             'conversation' => $conversation,
+            'conversations' => $conversations,
             'agents' => $agents,
         ]);
     }

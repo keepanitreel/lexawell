@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, Database, LayoutGrid } from 'lucide-vue-next';
+import { BookOpen, Database, LayoutGrid, MessageSquare } from 'lucide-vue-next';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -14,10 +14,16 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as conversationsIndex } from '@/routes/conversations';
 import { type NavItem } from '@/types';
 import AppLogo from './AppLogo.vue';
 
 const mainNavItems: NavItem[] = [
+    {
+        title: 'Chat',
+        href: conversationsIndex(),
+        icon: MessageSquare,
+    },
     {
         title: 'Dashboard',
         href: dashboard(),
