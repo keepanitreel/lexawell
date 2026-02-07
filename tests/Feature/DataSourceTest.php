@@ -4,10 +4,12 @@ use App\Models\DataSource;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     Storage::fake('local');
+    Bus::fake();
 });
 
 function createUserWithTeam(string $role = 'owner'): array

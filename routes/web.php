@@ -18,6 +18,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('data-sources', DataSourceController::class)
         ->only(['index', 'show', 'create', 'store', 'destroy']);
+    Route::post('data-sources/{data_source}/reindex', [DataSourceController::class, 'reindex'])
+        ->name('data-sources.reindex');
 });
 
 require __DIR__.'/settings.php';

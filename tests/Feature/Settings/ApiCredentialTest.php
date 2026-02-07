@@ -175,14 +175,14 @@ test('user cannot access other teams credentials', function () {
         'team_id' => $otherTeam->id,
     ]);
 
-    // Trying to delete a credential belonging to another team
+    // BelongsToTeam global scope makes other team's credentials invisible (404)
     $response = $this->actingAs($user)
         ->withSession(['current_team_id' => $team->id])
         ->delete(route('settings.api-credentials.destroy', $otherCredential));
 
-    $response->assertForbidden();
+    $response->assertNotFound();
 
-    expect(ApiCredential::count())->toBe(1);
+    expect(ApiCredential::withoutGlobalScopes()->count())->toBe(1);
 });
 
 test('validation rejects invalid provider', function () {
