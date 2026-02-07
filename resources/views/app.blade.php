@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['light' => ($appearance ?? 'system') == 'light'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,11 +9,13 @@
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
-                if (appearance === 'system') {
-                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (appearance === 'light') {
+                    document.documentElement.classList.add('light');
+                } else if (appearance === 'system') {
+                    const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
 
-                    if (prefersDark) {
-                        document.documentElement.classList.add('dark');
+                    if (prefersLight) {
+                        document.documentElement.classList.add('light');
                     }
                 }
             })();
@@ -22,11 +24,11 @@
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
-                background-color: oklch(1 0 0);
+                background-color: hsl(222 47% 7%);
             }
 
-            html.dark {
-                background-color: oklch(0.145 0 0);
+            html.light {
+                background-color: hsl(0 0% 100%);
             }
         </style>
 
