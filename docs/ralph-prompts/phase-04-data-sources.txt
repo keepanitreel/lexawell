@@ -1,0 +1,111 @@
+You are building the data source models and file upload system for Supportable.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 2: Data Models, Section 6: Data Source Management)
+- Branding: docs/plans/2026-02-06-design-and-branding.md
+
+EXISTING STATE:
+- Team multi-tenancy with BelongsToTeam trait (Phase 1)
+- Design system applied (Phase 2)
+- ApiCredential model for LLM keys (Phase 3)
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Activate inertia-vue-development when creating Vue pages
+- Activate tailwindcss-development when styling
+- Activate wayfinder-development when referencing routes in Vue
+- Use search-docs for Laravel file storage and queue documentation
+
+TASK: Create DataSource, Document, and DocumentChunk models plus file upload functionality.
+
+STEP 1: Create DataSource model, migration, factory
+- Run: php artisan make:model DataSource -mf --no-interaction
+- Migration columns: id, team_id (foreignId, constrained, cascadeOnDelete), name (string), description (text, nullable), type (string — 'file_upload', 'google_drive', 'database', 's3'), status (string, default 'pending' — 'pending', 'indexing', 'ready', 'failed'), configuration (text, nullable — encrypted JSON for connection details), error_message (text, nullable), timestamps
+- Add index on [team_id, type]
+- Model: use BelongsToTeam, fillable, cast configuration as 'encrypted:array', status as string
+- Relationships: team(), documents()
+- Scopes: scopeReady, scopeByType
+- Factory: team from Team::factory(), name fake()->words(3, true), type 'file_upload', status 'ready'
+
+STEP 2: Create Document model, migration, factory
+- Run: php artisan make:model Document -mf --no-interaction
+- Migration columns: id, data_source_id (foreignId, constrained, cascadeOnDelete), title (string), file_path (string, nullable — for uploaded files), mime_type (string, nullable), file_size (integer, nullable), content_hash (string, nullable), metadata (json, nullable), chunk_count (integer, default 0), timestamps
+- Model: fillable, cast metadata as 'array'
+- Relationships: dataSource(), chunks()
+- Factory with realistic defaults
+
+STEP 3: Create DocumentChunk model, migration, factory
+- Run: php artisan make:model DocumentChunk -mf --no-interaction
+- Migration columns: id, document_id (foreignId, constrained, cascadeOnDelete), content (text), embedding (nullable text — will be converted to vector type when pgvector is configured in production), token_count (integer, default 0), position (integer), metadata (json, nullable), timestamps
+- Model: fillable, cast metadata as 'array'
+- Relationships: document()
+- Scope: scopeForDocument
+
+STEP 4: Create DataSourcePolicy
+- Run: php artisan make:policy DataSourcePolicy --model=DataSource --no-interaction
+- viewAny/view: user is member of data source's team
+- create: user is member of team (any role can add data sources)
+- update/delete: user is owner or admin
+
+STEP 5: Create DataSourceController
+- Run: php artisan make:controller DataSourceController --no-interaction
+- index(): List data sources for current team with document counts
+- show(DataSource): Show data source with its documents
+- store(StoreDataSourceRequest): Create data source, handle file upload if type is file_upload
+- destroy(DataSource): Delete data source and all related files/documents
+
+STEP 6: Create StoreDataSourceRequest
+- Run: php artisan make:request StoreDataSourceRequest --no-interaction
+- Rules: name (required, string, max:255), description (nullable, string, max:1000), type (required, in:file_upload,google_drive,database,s3), files (required_if:type,file_upload, array), files.* (file, max:51200 — 50MB, mimes:pdf,csv,txt,md,doc,docx,json,xlsx)
+
+STEP 7: File upload handling
+- When type is 'file_upload', store files in team-scoped directory: data-sources/{team_id}/{data_source_id}/
+- Create a Document record per uploaded file
+- Set DataSource status to 'pending' (indexing happens in Phase 5)
+- Use Laravel's Storage facade with the 'local' or 's3' disk
+
+STEP 8: Add routes
+- In routes/web.php inside authenticated+verified middleware:
+  - Route::resource('data-sources', DataSourceController::class)->only(['index', 'show', 'store', 'destroy'])
+
+STEP 9: Create Vue pages
+- resources/js/pages/DataSources/Index.vue — Grid of data source cards showing name, type icon, status badge, document count, created date. "Add Data Source" button.
+- resources/js/pages/DataSources/Show.vue — Data source detail with document list, status, metadata. File upload dropzone if type is file_upload.
+- resources/js/pages/DataSources/Create.vue — Wizard: Step 1 choose type, Step 2 configure (file upload shows dropzone, other types show connection fields), Step 3 name and describe.
+- Follow branding: dark cards, status badges (ready=success, indexing=warning, failed=error), indigo primary
+
+STEP 10: Update sidebar navigation
+- Add 'Data Sources' nav item with Database icon from Lucide, pointing to /data-sources
+
+STEP 11: Write tests — tests/Feature/DataSourceTest.php
+- test('user can view data sources index')
+- test('user can create a file upload data source')
+- test('files are stored in team-scoped directory')
+- test('document records are created per uploaded file')
+- test('user can view a data source')
+- test('user can delete a data source')
+- test('user cannot access other teams data sources') — tenant isolation
+- test('validation rejects oversized files')
+- test('validation rejects invalid file types')
+
+Run: php artisan test --compact --filter=DataSourceTest
+
+STEP 12: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add data source models and file upload"
+
+COMPLETION CRITERIA:
+- DataSource, Document, DocumentChunk models with migrations and factories
+- DataSource uses BelongsToTeam for tenant isolation
+- File upload stores files in team-scoped directories
+- Document records created per uploaded file
+- CRUD routes and controller for data sources
+- Vue pages for index, show, and create wizard
+- Sidebar nav includes Data Sources link
+- All DataSourceTest tests pass
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_4_COMPLETE</promise> when all criteria are met.

@@ -1,0 +1,113 @@
+You are building multi-tenancy for the Supportable application — a Laravel 12 + Inertia Vue 3 app.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md
+- Branding: docs/plans/2026-02-06-design-and-branding.md
+
+EXISTING STATE:
+- Fresh Laravel 12 app with Fortify auth (login, register, 2FA, email verification)
+- User model at app/Models/User.php with TwoFactorAuthenticatable
+- Existing migrations: users, cache, jobs, two_factor_columns
+- Routes: web.php (home, dashboard), settings.php (profile, password, appearance, 2FA)
+- Middleware in bootstrap/app.php: EncryptCookies, HandleAppearance, HandleInertiaRequests
+- Shared Inertia props: name, auth.user, sidebarOpen
+
+SKILLS TO USE:
+- Activate pest-testing skill before writing any tests
+- Use search-docs tool for Laravel 12 documentation before writing migrations, models, or policies
+- Use php artisan make:* commands with --no-interaction for scaffolding
+- Run vendor/bin/pint --dirty --format agent after PHP changes
+- Run php artisan test --compact --filter=<test> to run specific tests
+
+TASK: Create the Team multi-tenancy foundation.
+
+STEP 1: Create the Team model, migration, and factory
+- Run: php artisan make:model Team -mf --no-interaction
+- Team migration columns: id, name (string), slug (string, unique), personal_team (boolean, default false), timestamps
+- Team model: fillable [name, slug, personal_team], cast personal_team as boolean
+- Add a slugify method or use Str::slug in a creating observer
+- TeamFactory: define name as fake()->company(), slug derived from name, personal_team false
+
+STEP 2: Create the team_user pivot migration
+- Run: php artisan make:migration create_team_user_table --no-interaction
+- Columns: id, team_id (foreignId, constrained, cascadeOnDelete), user_id (foreignId, constrained, cascadeOnDelete), role (string, default 'member'), timestamps
+- Add unique index on [team_id, user_id]
+
+STEP 3: Add relationships to User and Team models
+- User model: add teams() belongsToMany with pivot('role')->withTimestamps()
+- User model: add currentTeam() method that returns the team from session or first team
+- Team model: add users() belongsToMany with pivot('role')->withTimestamps()
+- Team model: add owner() method that returns users()->wherePivot('role', 'owner')->first()
+
+STEP 4: Create a BelongsToTeam trait
+- Create app/Concerns/BelongsToTeam.php
+- Trait adds: team() belongsTo relationship, a booted() method that adds a global scope filtering by current team
+- The global scope should resolve the current team from the authenticated user's currentTeam()
+- Add scopeForTeam($query, Team $team) local scope as well
+
+STEP 5: Create TeamPolicy
+- Run: php artisan make:policy TeamPolicy --model=Team --no-interaction
+- viewAny: authenticated users
+- view: user is member of team
+- create: always true (authenticated)
+- update: user is owner or admin of team
+- delete: user is owner of team
+- Add a helper: userHasRole(User $user, Team $team, array $roles): bool
+
+STEP 6: Create middleware to resolve current team
+- Create app/Http/Middleware/ResolveCurrentTeam.php
+- Reads team from session ('current_team_id'), validates user is member
+- Falls back to user's first team
+- Stores resolved team in session and shares via Inertia::share('currentTeam', ...)
+- Register in bootstrap/app.php in the web middleware group, after auth
+
+STEP 7: Update registration to create a personal team
+- Modify app/Actions/Fortify/CreateNewUser.php
+- After creating the user, create a personal Team (name: "{user->name}'s Team", personal_team: true)
+- Attach user to team with role 'owner'
+
+STEP 8: Update HandleInertiaRequests to share team data
+- Modify app/Http/Middleware/HandleInertiaRequests.php
+- Add to shared props: currentTeam (id, name, slug), userTeams (list of teams with roles)
+
+STEP 9: Update TypeScript types
+- Modify resources/js/types/index.ts
+- Add Team type: { id: number, name: string, slug: string, personal_team: boolean }
+- Add TeamMembership type: { team: Team, role: 'owner' | 'admin' | 'member' }
+- Update Auth type to include currentTeam and teams
+
+STEP 10: Write tests
+Tests to create in tests/Feature/TeamTest.php:
+- test('user gets personal team on registration')
+- test('user can create a team')
+- test('team owner can update team')
+- test('team member cannot update team')
+- test('team owner can delete team')
+- test('user cannot access other teams data')
+- test('current team is resolved from session')
+- test('current team falls back to first team')
+- test('team data is shared via inertia')
+
+Run all tests: php artisan test --compact --filter=TeamTest
+Run full suite: php artisan test --compact
+
+STEP 11: Run Pint
+- Run: vendor/bin/pint --dirty --format agent
+
+STEP 12: Commit
+- git add -A
+- git commit -m "feat: add Team multi-tenancy foundation"
+
+COMPLETION CRITERIA:
+- Team model exists with migration, factory, and policy
+- team_user pivot table exists
+- User model has teams relationship and currentTeam method
+- BelongsToTeam trait provides automatic team scoping
+- ResolveCurrentTeam middleware resolves and shares team context
+- Registration creates a personal team for new users
+- TypeScript types updated with Team types
+- All tests in TeamTest pass
+- Full test suite passes (php artisan test --compact)
+- Pint formatting passes
+
+Output <promise>PHASE_1_COMPLETE</promise> when all criteria are met.

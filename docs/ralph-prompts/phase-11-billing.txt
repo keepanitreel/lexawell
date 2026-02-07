@@ -1,0 +1,135 @@
+You are building the subscription and billing system for Supportable using Laravel Cashier with Stripe.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 8: Subscription Plans)
+
+EXISTING STATE:
+- Team model as tenant boundary (Phase 1)
+- All core features built (Phases 1-10)
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Activate inertia-vue-development when creating Vue pages
+- Use search-docs for Laravel Cashier documentation
+
+TASK: Implement subscription plans with usage limits and Stripe billing.
+
+STEP 1: Install Laravel Cashier
+- Run: composer require laravel/cashier --no-interaction
+- Run: php artisan vendor:publish --tag=cashier-migrations --no-interaction
+- Run: php artisan migrate --no-interaction
+- Add Billable trait to Team model (teams are the billing entity, not users)
+
+STEP 2: Create plan configuration
+- Create config/plans.php with plan definitions:
+  - 'free': name, stripe_price_id (null), limits: { members: 1, messages_per_month: 50, file_uploads: 5, storage_mb: 50, data_sources: 2, task_groups: 3, tools: 'built_in' }
+  - 'pro': name, stripe_price_id (env), limits: { members: 5, messages_per_month: 1000, file_uploads: null (unlimited), storage_mb: 5120, data_sources: 10, task_groups: null, tools: 'built_in' }
+  - 'business': name, stripe_price_id (env), limits: { members: null, messages_per_month: null, file_uploads: null, storage_mb: null, data_sources: null, task_groups: null, tools: 'all' }
+
+STEP 3: Create team_usage migration
+- Run: php artisan make:migration create_team_usage_table --no-interaction
+- Columns: id, team_id (foreignId, constrained, cascadeOnDelete), period_start (date), period_end (date), messages_sent (integer, default 0), storage_bytes (bigInteger, default 0), data_sources_count (integer, default 0), timestamps
+- Unique index on [team_id, period_start]
+
+STEP 4: Create TeamUsage model
+- Run: php artisan make:model TeamUsage --no-interaction
+- Relationships: team()
+- Methods: increment(string $metric, int $amount = 1), hasReachedLimit(string $metric): bool
+- Add static currentForTeam(Team $team): self — gets or creates usage record for current billing period
+
+STEP 5: Create PlanLimitService
+- Create app/Services/Billing/PlanLimitService.php
+- check(Team $team, string $action): bool — returns true if team can perform action
+- enforce(Team $team, string $action): void — throws PlanLimitExceededException if not allowed
+- getUsage(Team $team): array — returns current usage vs limits
+- getLimitsForPlan(string $plan): array
+- Actions: 'send_message', 'upload_file', 'add_data_source', 'add_member', 'create_task_group'
+
+STEP 6: Create PlanLimitExceededException
+- Create app/Exceptions/PlanLimitExceededException.php
+- Properties: string $limitType, int $currentUsage, int $limit
+- Message: "You've reached your {limitType} limit ({currentUsage}/{limit}). Upgrade your plan to continue."
+
+STEP 7: Integrate plan checks into existing features
+- ChatOrchestrator::handleMessage — check 'send_message' limit, increment usage
+- DataSourceController::store — check 'upload_file' or 'add_data_source' limit, increment usage
+- TaskGroupController::store — check 'create_task_group' limit
+- Team member invitation (when added) — check 'add_member' limit
+- Handle PlanLimitExceededException in exception handler — return Inertia error or JSON response
+
+STEP 8: Create SubscriptionController
+- Run: php artisan make:controller Settings/SubscriptionController --no-interaction
+- show(): Current plan, usage stats, upgrade options
+- checkout(string $plan): Create Stripe Checkout session, redirect
+- portal(): Redirect to Stripe Customer Portal for managing subscription
+- webhook(): Handle Stripe webhooks (plan changes, payment failures)
+
+STEP 9: Add routes
+- In routes/settings.php:
+  - GET /settings/subscription — SubscriptionController@show
+  - POST /settings/subscription/checkout/{plan} — SubscriptionController@checkout
+  - GET /settings/subscription/portal — SubscriptionController@portal
+- In routes/web.php (no auth):
+  - POST /stripe/webhook — SubscriptionController@webhook
+
+STEP 10: Create Vue page — resources/js/pages/settings/Subscription.vue
+- Current plan card with name and badge
+- Usage meters: messages (bar chart), storage (bar chart), data sources (count/limit)
+- Plan comparison table showing Free vs Pro vs Business
+- Upgrade button for each plan
+- "Manage Billing" button linking to Stripe Portal
+- Follow branding: dark cards, primary buttons for upgrade CTA
+
+STEP 11: Create UsageBanner component
+- Create resources/js/components/UsageBanner.vue
+- Shows a warning banner when usage is above 80% of any limit
+- Shows a blocking banner when a limit is reached with upgrade CTA
+- Displayed in the main layout when relevant
+
+STEP 12: Add settings navigation
+- Add 'Subscription' to settings nav with CreditCard icon
+
+STEP 13: Create monthly usage reset command
+- Run: php artisan make:command ResetMonthlyUsage --no-interaction
+- Resets message counters for all teams at the start of each billing period
+- Register in routes/console.php with Schedule::command()->monthly()
+
+STEP 14: Write tests
+- tests/Unit/Services/PlanLimitServiceTest.php:
+  - test('free plan allows 50 messages')
+  - test('free plan blocks at 51st message')
+  - test('pro plan allows 1000 messages')
+  - test('business plan has no message limit')
+  - test('returns correct usage stats')
+
+- tests/Feature/SubscriptionTest.php:
+  - test('user can view subscription page')
+  - test('plan limits are enforced on message sending')
+  - test('plan limits are enforced on file upload')
+  - test('plan limits are enforced on data source creation')
+  - test('usage is tracked per billing period')
+  - test('upgrade prompt shown when limit reached')
+
+Run: php artisan test --compact --filter="PlanLimitService|SubscriptionTest"
+
+STEP 15: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add subscriptions, billing, and usage limits"
+
+COMPLETION CRITERIA:
+- Laravel Cashier installed with Billable on Team model
+- Plan configuration in config/plans.php
+- TeamUsage model tracking monthly usage
+- PlanLimitService checking and enforcing limits
+- Limits integrated into ChatOrchestrator, DataSourceController, TaskGroupController
+- SubscriptionController with Stripe checkout and portal
+- Subscription settings page with usage meters and plan comparison
+- UsageBanner component for limit warnings
+- Monthly usage reset command scheduled
+- All tests pass
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_11_COMPLETE</promise> when all criteria are met.

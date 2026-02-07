@@ -1,0 +1,145 @@
+You are building the three-panel workspace UI for Supportable — the chat interface, sidebar, and context panel.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 5: Workspace UI)
+- Branding: docs/plans/2026-02-06-design-and-branding.md (Workspace Layout, Component Styling, Chat Messages)
+
+EXISTING STATE:
+- Conversation and Message models with API endpoints (Phase 8)
+- SSE streaming endpoint at POST /conversations/{conversation}/messages
+- Agents seeded with tools (Phase 7)
+- Data sources with documents (Phases 4-6)
+- Design system with dark-first theme (Phase 2)
+- Existing AppSidebarLayout with sidebar navigation
+
+SKILLS TO USE:
+- Activate inertia-vue-development — this is a Vue-heavy phase
+- Activate tailwindcss-development for all styling
+- Activate wayfinder-development when referencing routes
+- Use search-docs for Inertia.js v2 features (deferred props, polling)
+
+TASK: Build the three-panel chat workspace.
+
+STEP 1: Create ChatLayout component
+- Create resources/js/layouts/ChatLayout.vue
+- Three-panel layout per branding spec:
+  - Left sidebar: 256px, collapsible to icon-only on desktop, drawer on mobile
+  - Center: flex-1, min-w 480px
+  - Right context panel: 384px, collapsible, hidden by default
+- Use CSS Grid or Flexbox
+- The existing AppSidebar can be extended or a new ChatSidebar created
+
+STEP 2: Create ChatSidebar component
+- Create resources/js/components/chat/ChatSidebar.vue
+- Sections:
+  - "New Conversation" button (primary, prominent)
+  - Conversation list grouped by date (Today, Yesterday, This Week, Older)
+  - Each item shows: title (or first message truncated), agent icon, time
+  - Active conversation highlighted with primary color
+  - Team switcher at bottom (if user has multiple teams)
+- Clicking a conversation navigates to it via Inertia Link
+
+STEP 3: Create AgentSelector component
+- Create resources/js/components/chat/AgentSelector.vue
+- Grid of agent cards for starting a new conversation
+- Each card: icon, name, description, supported data source types as badges
+- Clicking an agent creates a conversation via Inertia form POST
+
+STEP 4: Create ChatPanel component (center)
+- Create resources/js/components/chat/ChatPanel.vue
+- Props: conversation (with messages), agents
+- Message thread:
+  - User messages: right-aligned, bg-primary/10 border-primary/20 rounded-xl
+  - Assistant messages: left-aligned, bg-surface border-border-subtle rounded-xl
+  - Tool invocation: inline indicator with secondary color, shows tool name and status
+  - Tool results: collapsible section showing structured output
+- Auto-scroll to bottom on new messages
+- Show agent name/icon for each assistant message
+
+STEP 5: Create ChatInput component
+- Create resources/js/components/chat/ChatInput.vue
+- Textarea that grows with content (auto-resize)
+- Send button (primary)
+- Shift+Enter for newline, Enter to send
+- File attachment button (for quick uploads into conversation)
+- Disabled state while waiting for response
+- Character/token count indicator
+
+STEP 6: Create SSE streaming composable
+- Create resources/js/composables/useChat.ts
+- Manages chat state: messages, isStreaming, currentToolCall
+- sendMessage(conversationId, message):
+  - POST to /conversations/{id}/messages via fetch (not Inertia — need raw SSE)
+  - Parse SSE events: content deltas, tool calls, tool results, done
+  - Accumulate content deltas into current assistant message
+  - Update messages array reactively
+- Handles reconnection on error
+
+STEP 7: Create ContextPanel component (right)
+- Create resources/js/components/chat/ContextPanel.vue
+- Tabbed interface: Documents, Query Results, Agent Activity
+- Documents tab: shows referenced documents with highlighted sections
+- Query Results tab: renders SQL results as a table
+- Agent Activity tab: shows tool invocation history for the conversation
+- Collapsible with a toggle button
+- Content updates reactively based on chat messages metadata
+
+STEP 8: Create ToolIndicator component
+- Create resources/js/components/chat/ToolIndicator.vue
+- Shows when agent is calling a tool: pulsing dot + tool name + "Searching documents..." / "Querying database..."
+- Uses secondary/cyan color per branding
+- Animated: pulse animation while active, static when complete
+
+STEP 9: Create conversation pages
+- Create resources/js/pages/Conversations/Index.vue
+  - Shows AgentSelector when no conversations exist
+  - Shows conversation list + empty chat panel otherwise
+  - Uses ChatLayout
+
+- Create resources/js/pages/Conversations/Show.vue
+  - Full workspace: ChatSidebar + ChatPanel + ContextPanel
+  - Uses ChatLayout
+  - Props: conversation (with messages, agent), conversations (list for sidebar), dataSources
+
+STEP 10: Update routes and navigation
+- Add conversation pages to Inertia page resolution
+- Update main sidebar nav: add "Conversations" / "Chat" as the primary nav item with MessageSquare icon
+- Make it the first item in the sidebar, before Dashboard
+
+STEP 11: Create ConversationController Inertia responses
+- Update ConversationController to return Inertia views:
+  - index(): Inertia::render('Conversations/Index', ['conversations' => ..., 'agents' => ...])
+  - show(): Inertia::render('Conversations/Show', ['conversation' => ..., 'conversations' => ..., 'dataSources' => ...])
+
+STEP 12: Write frontend tests (if Vitest is configured) or verify manually
+- Verify: new conversation creation flow
+- Verify: message sending and streaming display
+- Verify: tool invocation indicators appear
+- Verify: context panel shows tool results
+- Verify: responsive behavior (mobile sidebar drawer, panel collapse)
+
+STEP 13: Build and verify
+- Run: npm run build
+- Verify no build errors
+- Run: php artisan test --compact (backend tests still pass)
+
+STEP 14: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- git add -A
+- git commit -m "feat: add three-panel chat workspace UI"
+
+COMPLETION CRITERIA:
+- ChatLayout with three responsive panels
+- ChatSidebar with conversation list and new conversation button
+- AgentSelector for starting conversations
+- ChatPanel with styled user/assistant/tool messages
+- ChatInput with auto-resize, Enter to send, streaming state
+- SSE streaming composable that accumulates responses
+- ContextPanel with tabs for documents, queries, agent activity
+- ToolIndicator with animated status
+- Conversation pages (Index, Show) using ChatLayout
+- Navigation updated with Chat as primary item
+- npm run build succeeds
+- Backend tests still pass
+
+Output <promise>PHASE_9_COMPLETE</promise> when all criteria are met.

@@ -1,0 +1,161 @@
+You are building the chat orchestration backend for Supportable — conversations, messages, LLM provider abstraction, and the tool invocation loop.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 3: Agent and Chat Orchestration)
+
+EXISTING STATE:
+- Team multi-tenancy (Phase 1), ApiCredential (Phase 3)
+- DataSource models (Phase 4-6), Agents and Tools (Phase 7)
+- ToolRegistry with built-in tools
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Use search-docs for Laravel HTTP client, streaming, and SSE documentation
+
+TASK: Build the conversation system, LLM provider abstraction, and chat orchestration loop.
+
+STEP 1: Create Conversation model, migration, factory
+- Run: php artisan make:model Conversation -mf --no-interaction
+- Migration columns: id, team_id (foreignId, constrained, cascadeOnDelete), user_id (foreignId, constrained, cascadeOnDelete), agent_id (foreignId, constrained, nullOnDelete), task_group_id (foreignId, nullable, constrained, nullOnDelete), title (string, nullable), status (string, default 'active' — 'active', 'archived'), total_input_tokens (integer, default 0), total_output_tokens (integer, default 0), timestamps
+- Model: use BelongsToTeam, fillable, relationships: team(), user(), agent(), taskGroup(), messages()
+- Factory: team from Team::factory(), user from User::factory(), agent from Agent::factory()
+
+STEP 2: Create Message model, migration, factory
+- Run: php artisan make:model Message -mf --no-interaction
+- Migration columns: id, conversation_id (foreignId, constrained, cascadeOnDelete), agent_id (foreignId, nullable, constrained, nullOnDelete), role (string — 'user', 'assistant', 'system', 'tool'), content (text, nullable), metadata (json, nullable — tool calls, tool results, model info), token_count (integer, default 0), timestamps
+- Model: fillable, cast metadata as 'array', relationships: conversation(), agent()
+- Factory with defaults
+
+STEP 3: Create LLM provider abstraction
+- Create app/Contracts/LlmProvider.php — interface:
+  - chat(array $messages, array $tools = [], array $options = []): LlmResponse
+  - stream(array $messages, array $tools = [], array $options = []): Generator (yields LlmStreamChunk)
+  - supportsTools(): bool
+  - name(): string
+
+- Create app/Services/LlmProviders/LlmResponse.php — value object:
+  - public string $content
+  - public ?array $toolCalls (array of {id, name, arguments})
+  - public int $inputTokens
+  - public int $outputTokens
+  - public string $finishReason ('stop', 'tool_calls', 'length')
+
+- Create app/Services/LlmProviders/LlmStreamChunk.php — value object:
+  - public ?string $contentDelta
+  - public ?array $toolCall (partial tool call data)
+  - public bool $isDone
+  - public ?int $inputTokens (only on final chunk)
+  - public ?int $outputTokens (only on final chunk)
+
+STEP 4: Implement OpenAI provider
+- Create app/Services/LlmProviders/OpenAiProvider.php
+- Constructor: ApiCredential $credential, string $model = 'gpt-4o'
+- chat(): POST to https://api.openai.com/v1/chat/completions
+  - Format messages as OpenAI expects (role, content)
+  - Format tools as OpenAI function calling schema
+  - Parse response into LlmResponse
+- stream(): Same endpoint with stream: true, yield LlmStreamChunk for each SSE event
+- Use Laravel Http facade
+
+STEP 5: Implement Anthropic provider
+- Create app/Services/LlmProviders/AnthropicProvider.php
+- Constructor: ApiCredential $credential, string $model = 'claude-sonnet-4-5-20250929'
+- chat(): POST to https://api.anthropic.com/v1/messages
+  - Format messages for Anthropic API (system as top-level param, user/assistant alternating)
+  - Format tools as Anthropic tool use schema
+  - Parse response into LlmResponse
+- stream(): Same endpoint with stream: true
+- Include anthropic-version header
+
+STEP 6: Create LlmProviderFactory
+- Create app/Services/LlmProviders/LlmProviderFactory.php
+- make(ApiCredential $credential, ?string $model = null): LlmProvider
+- Resolves provider based on $credential->provider ('openai' to OpenAiProvider, 'anthropic' to AnthropicProvider)
+
+STEP 7: Create ChatOrchestrator service
+- Create app/Services/Chat/ChatOrchestrator.php
+- handleMessage(Conversation $conversation, string $userMessage): void
+  1. Store user message
+  2. Build message history (with token budget — keep last N messages fitting within limit)
+  3. Resolve agent's system prompt
+  4. Get available tools for the agent (from ToolRegistry)
+  5. Get team's available data sources (name, type, description catalog)
+  6. Append data source catalog to system prompt so agent can select sources
+  7. Get team's default API credential for the configured provider
+  8. Create LLM provider via factory
+  9. Call LLM with messages + tool schemas
+  10. If response has tool_calls:
+      a. For each tool call, resolve tool from registry, execute it
+      b. Store tool result as Message with role 'tool'
+      c. Loop back to step 9 with updated messages (max 10 iterations to prevent runaway)
+  11. Store final assistant response as Message
+  12. Update conversation token counts
+
+- handleStreamingMessage(Conversation $conversation, string $userMessage): Generator
+  - Same logic but uses provider->stream() and yields chunks for SSE
+
+STEP 8: Create ConversationController
+- Run: php artisan make:controller ConversationController --no-interaction
+- index(): List conversations for current team/user
+- store(StoreConversationRequest): Create conversation, select agent
+- show(Conversation): Return conversation with messages
+- sendMessage(SendMessageRequest, Conversation): Calls ChatOrchestrator, returns streamed response
+
+- Create StoreConversationRequest: agent_id (required, exists:agents,id)
+- Create SendMessageRequest: message (required, string, max:10000)
+
+STEP 9: Create SSE streaming endpoint
+- Add route: POST /conversations/{conversation}/messages — returns StreamedResponse
+- Use ChatOrchestrator::handleStreamingMessage
+- Each SSE event: data: {"type": "content"|"tool_call"|"tool_result"|"done", "content": "...", "metadata": {...}}
+- Set appropriate headers: Content-Type: text/event-stream, Cache-Control: no-cache
+
+STEP 10: Add routes
+- In routes/web.php inside authenticated+verified middleware:
+  - Route::resource('conversations', ConversationController::class)->only(['index', 'store', 'show'])
+  - Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])->name('conversations.message')
+
+STEP 11: Write tests
+- tests/Unit/Services/LlmProviders/OpenAiProviderTest.php:
+  - test('formats messages correctly for openai api')
+  - test('formats tools as function calling schema')
+  - test('parses response into llm response')
+  (Mock HTTP calls)
+
+- tests/Unit/Services/Chat/ChatOrchestratorTest.php:
+  - test('stores user message')
+  - test('calls llm with correct messages and tools')
+  - test('executes tool calls and loops back')
+  - test('limits tool call iterations to 10')
+  - test('stores final assistant response')
+  - test('updates conversation token counts')
+  (Mock LLM provider and tools)
+
+- tests/Feature/ConversationTest.php:
+  - test('user can create a conversation')
+  - test('user can view conversation with messages')
+  - test('user can list conversations')
+  - test('user cannot access other teams conversations')
+  - test('conversation requires valid agent')
+
+Run: php artisan test --compact --filter="OpenAiProvider|ChatOrchestrator|ConversationTest"
+
+STEP 12: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add chat orchestration with LLM providers"
+
+COMPLETION CRITERIA:
+- Conversation and Message models with migrations
+- LlmProvider interface with OpenAI and Anthropic implementations
+- LlmProviderFactory resolves provider from ApiCredential
+- ChatOrchestrator handles full message to tool to response loop
+- Tool call iteration capped at 10
+- SSE streaming endpoint for real-time responses
+- ConversationController with CRUD + message sending
+- All tests pass with mocked LLM calls
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_8_COMPLETE</promise> when all criteria are met.

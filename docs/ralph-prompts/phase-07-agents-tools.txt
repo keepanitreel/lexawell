@@ -1,0 +1,146 @@
+You are building the Agent and Tool system for Supportable — pre-built AI agents and a tool registry with built-in tools.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 7: Tool and Plugin Architecture, Section 2: Agents)
+
+EXISTING STATE:
+- Team multi-tenancy (Phase 1)
+- DataSource models with indexing (Phases 4-5)
+- External connectors (Phase 6)
+- ApiCredential for LLM keys (Phase 3)
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Use search-docs for Laravel documentation
+- Use php artisan make:* commands with --no-interaction
+
+TASK: Create the Agent model, Tool interface, built-in tools, and tool registry.
+
+STEP 1: Create Agent model, migration, seeder
+- Run: php artisan make:model Agent -mf --no-interaction
+- Migration columns: id, slug (string, unique), name (string), description (text), system_prompt (text), icon (string — Lucide icon name), supported_data_source_types (json — array of types like ['file_upload', 'database']), is_active (boolean, default true), timestamps
+- Model: NOT tenant-scoped (system-defined). fillable, cast supported_data_source_types as 'array', is_active as 'boolean'
+- Relationships: tools() belongsToMany(Tool::class, 'agent_tool'), conversations()
+
+STEP 2: Create Tool model and migration
+- Run: php artisan make:model Tool -m --no-interaction
+- Migration columns: id, slug (string, unique), name (string), description (text), input_schema (json), output_schema (json), handler_class (string — fully qualified class name), is_active (boolean, default true), timestamps
+- Model: fillable, cast input_schema/output_schema as 'array', is_active as 'boolean'
+- Relationships: agents() belongsToMany(Agent::class, 'agent_tool')
+
+STEP 3: Create agent_tool pivot migration
+- Run: php artisan make:migration create_agent_tool_table --no-interaction
+- Columns: id, agent_id (foreignId, constrained, cascadeOnDelete), tool_id (foreignId, constrained, cascadeOnDelete), timestamps
+- Unique index on [agent_id, tool_id]
+
+STEP 4: Create Tool interface and base class
+- Create app/Contracts/ToolInterface.php:
+  - name(): string
+  - slug(): string
+  - description(): string
+  - inputSchema(): array (JSON Schema)
+  - outputSchema(): array (JSON Schema)
+  - execute(array $input, ?DataSource $dataSource = null): ToolResult
+
+- Create app/Services/Tools/ToolResult.php — value object:
+  - public string $content (the text result)
+  - public array $data (structured data — tables, file info, etc.)
+  - public string $type ('text', 'table', 'file', 'error')
+  - public bool $success
+  - static success(string $content, array $data = [], string $type = 'text'): self
+  - static error(string $message): self
+
+STEP 5: Create built-in tools
+- Create app/Services/Tools/DocumentSearchTool.php:
+  - Searches DocumentChunks by content similarity (keyword search for now, vector search in Phase 5 integration)
+  - Input: { query: string, limit: int }
+  - Output: ranked list of chunks with document title, content snippet, relevance
+  - Uses LIKE search on DocumentChunk content as initial implementation
+
+- Create app/Services/Tools/SqlQueryTool.php:
+  - Generates and executes read-only SQL against a connected database DataSource
+  - Input: { query: string, data_source_id: int }
+  - Output: query results as table data
+  - CRITICAL: Validate query is SELECT only. Reject INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE
+  - Use the DatabaseConnector to execute
+  - Limit results to 100 rows
+
+- Create app/Services/Tools/FileReaderTool.php:
+  - Retrieves and reads file content from a DataSource
+  - Input: { document_id: int }
+  - Output: file content as text
+  - Uses the text extractors from Phase 5
+
+- Create app/Services/Tools/SummarizerTool.php:
+  - Takes text and produces a summary using the team's LLM
+  - Input: { text: string, max_length: int }
+  - Output: summarized text
+  - This tool calls the LLM itself — it needs ApiCredential access
+
+STEP 6: Create ToolRegistry service
+- Create app/Services/Tools/ToolRegistry.php
+- register(ToolInterface $tool): void
+- get(string $slug): ToolInterface
+- all(): Collection
+- forAgent(Agent $agent): Collection — returns tools linked to the agent
+- Registered via AppServiceProvider or a dedicated ToolServiceProvider
+
+STEP 7: Create ToolServiceProvider
+- Run: php artisan make:provider ToolServiceProvider --no-interaction
+- Register in bootstrap/providers.php
+- In register(): bind ToolRegistry as singleton
+- In boot(): register all built-in tools, seed Agent and Tool records if they don't exist
+
+STEP 8: Create database seeder for agents and tools
+- Create database/seeders/AgentToolSeeder.php
+- Seed agents:
+  - Document Analyst: slug 'document-analyst', works with file_upload/google_drive/s3, tools: document_search, file_reader, summarizer
+  - Database Explorer: slug 'database-explorer', works with database, tools: sql_query, summarizer
+  - Research Assistant: slug 'research-assistant', works with all types, tools: document_search, sql_query, file_reader, summarizer
+- Seed tools with their schemas and handler classes
+- Link agents to tools via agent_tool pivot
+- Call from DatabaseSeeder
+
+STEP 9: Write tests
+- tests/Unit/Services/Tools/DocumentSearchToolTest.php:
+  - test('searches document chunks by keyword')
+  - test('returns ranked results with snippets')
+  - test('respects limit parameter')
+
+- tests/Unit/Services/Tools/SqlQueryToolTest.php:
+  - test('executes select query and returns results')
+  - test('rejects insert query')
+  - test('rejects delete query')
+  - test('rejects drop query')
+  - test('limits results to 100 rows')
+
+- tests/Unit/Services/Tools/ToolRegistryTest.php:
+  - test('registers and retrieves tools')
+  - test('returns tools for agent')
+  - test('returns all registered tools')
+
+- tests/Feature/AgentTest.php:
+  - test('agents are seeded with correct tools')
+  - test('agent has correct supported data source types')
+
+Run: php artisan test --compact --filter="DocumentSearchTool|SqlQueryTool|ToolRegistry|AgentTest"
+
+STEP 10: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add agents, tools, and tool registry"
+
+COMPLETION CRITERIA:
+- Agent and Tool models with pivot table
+- ToolInterface contract with ToolResult value object
+- Four built-in tools: DocumentSearch, SqlQuery, FileReader, Summarizer
+- SqlQueryTool strictly enforces read-only queries
+- ToolRegistry singleton service with agent-specific tool resolution
+- ToolServiceProvider registers all tools
+- AgentToolSeeder seeds 3 agents with linked tools
+- All tests pass
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_7_COMPLETE</promise> when all criteria are met.

@@ -1,0 +1,100 @@
+You are building external data source connections for Supportable — databases, Google Drive, and S3.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 6: Data Source Management)
+
+EXISTING STATE:
+- DataSource model with types: file_upload, google_drive, database, s3 (Phase 4)
+- Indexing pipeline for file uploads (Phase 5)
+- ApiCredential for encrypted credential storage (Phase 3)
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Activate inertia-vue-development when modifying Vue pages
+- Use search-docs for Laravel documentation
+
+TASK: Build connectors for database, Google Drive, and S3 data sources.
+
+STEP 1: Create connector interface and base
+- Create app/Services/Connectors/DataSourceConnector.php — interface
+  - testConnection(DataSource $dataSource): bool
+  - getMetadata(DataSource $dataSource): array (schema info, file list, etc.)
+  - fetchContent(DataSource $dataSource, string $identifier): string (get specific content)
+- Create app/Services/Connectors/ConnectorFactory.php — resolves connector by DataSource type
+
+STEP 2: Database connector
+- Create app/Services/Connectors/DatabaseConnector.php
+- testConnection(): Create a temporary PDO connection using DataSource configuration (host, port, database, username, encrypted password, driver: mysql/pgsql)
+- getMetadata(): Return table names, column names/types (INFORMATION_SCHEMA queries)
+- fetchContent(): Not used directly — SQL tool handles queries at chat time
+- IMPORTANT: All connections are READ-ONLY. Use SET SESSION TRANSACTION READ ONLY or connect with a read-only user.
+- DataSource configuration schema for database: { driver, host, port, database, username, password }
+
+STEP 3: S3 connector
+- Create app/Services/Connectors/S3Connector.php
+- testConnection(): List objects with max 1 result to verify access
+- getMetadata(): List objects in the configured bucket/prefix, return file names and sizes
+- fetchContent(identifier): Download file content from S3
+- DataSource configuration schema for S3: { bucket, region, access_key, secret_key, prefix }
+- Use Laravel's Storage facade with a dynamic S3 disk
+
+STEP 4: Google Drive connector (OAuth stub)
+- Create app/Services/Connectors/GoogleDriveConnector.php
+- For now, implement as a stub that stores OAuth tokens in DataSource configuration
+- testConnection(): Verify token is present and not expired
+- getMetadata(): Return placeholder — full implementation requires Google API client
+- fetchContent(): Return placeholder
+- DataSource configuration schema: { access_token, refresh_token, token_expires_at }
+- Add a note/TODO for full Google OAuth flow implementation
+
+STEP 5: Update DataSourceController@store for external types
+- For type 'database': validate connection config, call testConnection(), set status to 'ready' if successful
+- For type 's3': validate config, test connection, then dispatch indexing jobs for discovered files
+- For type 'google_drive': store OAuth tokens (stub for now)
+
+STEP 6: Create TestConnectionController
+- POST /data-sources/test-connection
+- Accepts type and configuration, returns { success: bool, message: string }
+- Used by the frontend wizard to test before saving
+
+STEP 7: Update Vue Create wizard
+- Update resources/js/pages/DataSources/Create.vue
+- Step 2 shows different forms based on type:
+  - file_upload: file dropzone (existing)
+  - database: host, port, database name, username, password fields, driver select (MySQL/PostgreSQL), "Test Connection" button
+  - s3: bucket, region, access key, secret key, prefix fields, "Test Connection" button
+  - google_drive: "Connect Google Drive" button (placeholder)
+
+STEP 8: Write tests
+- tests/Unit/Services/DatabaseConnectorTest.php:
+  - test('test connection succeeds with valid config') — use SQLite in-memory
+  - test('test connection fails with invalid config')
+  - test('get metadata returns table info')
+
+- tests/Feature/DataSource/ExternalConnectionTest.php:
+  - test('user can create a database data source')
+  - test('test connection endpoint returns success for valid database')
+  - test('test connection endpoint returns failure for invalid config')
+  - test('database configuration is stored encrypted')
+  - test('user can create an s3 data source')
+
+Run: php artisan test --compact --filter="DatabaseConnector|ExternalConnection"
+
+STEP 9: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add external data source connectors"
+
+COMPLETION CRITERIA:
+- Connector interface with Database, S3, and GoogleDrive implementations
+- Database connector enforces read-only connections
+- S3 connector can list and fetch files
+- Test connection endpoint validates configurations
+- Vue wizard updated with type-specific forms
+- Connection credentials stored encrypted
+- All tests pass
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_6_COMPLETE</promise> when all criteria are met.

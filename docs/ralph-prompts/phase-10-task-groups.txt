@@ -1,0 +1,143 @@
+You are building the Task Group system for Supportable — multi-agent workflow templates with an orchestrator pattern.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 4: Task Groups)
+- Branding: docs/plans/2026-02-06-design-and-branding.md
+
+EXISTING STATE:
+- Conversation and Message models (Phase 8)
+- Chat orchestration with LLM providers and tool loop (Phase 8)
+- Agents with tools (Phase 7)
+- Frontend workspace (Phase 9)
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Activate inertia-vue-development when creating Vue pages
+- Activate tailwindcss-development when styling
+- Activate wayfinder-development when referencing routes
+
+TASK: Build Task Groups with orchestrator-driven multi-agent delegation.
+
+STEP 1: Create TaskGroup model, migration, factory
+- Run: php artisan make:model TaskGroup -mf --no-interaction
+- Migration columns: id, team_id (foreignId, nullable, constrained, cascadeOnDelete — null for personal), user_id (foreignId, constrained, cascadeOnDelete), name (string), slug (string), description (text, nullable), orchestrator_prompt (text), icon (string, nullable — Lucide icon name), is_shared (boolean, default false), timestamps
+- Add unique index on [team_id, slug] (scoped to team)
+- Model: use BelongsToTeam (conditionally — team_id can be null for personal), fillable
+- Relationships: user(), team(), agents() via pivot, conversations()
+- Scopes: scopeShared, scopePersonal, scopeAvailableFor(User $user) — shared team ones + user's personal ones
+
+STEP 2: Create task_group_agent pivot migration
+- Run: php artisan make:migration create_task_group_agent_table --no-interaction
+- Columns: id, task_group_id (foreignId, constrained, cascadeOnDelete), agent_id (foreignId, constrained, cascadeOnDelete), role_description (text, nullable — context for the orchestrator), sort_order (integer, default 0), timestamps
+- Unique index on [task_group_id, agent_id]
+
+STEP 3: Create TaskGroupPolicy
+- Run: php artisan make:policy TaskGroupPolicy --model=TaskGroup --no-interaction
+- viewAny: authenticated
+- view: user is member of task group's team OR task group is personal and belongs to user
+- create: authenticated (any user can create personal ones)
+- update: owner of the task group OR team admin/owner for shared ones
+- delete: same as update
+
+STEP 4: Create TaskGroupOrchestrator service
+- Create app/Services/Chat/TaskGroupOrchestrator.php
+- Extends or works alongside ChatOrchestrator
+- handleMessage(Conversation $conversation, string $userMessage): void
+  1. The conversation's TaskGroup provides the orchestrator_prompt as system prompt
+  2. The orchestrator LLM receives: the user message, a catalog of available agents (name, description, role_description, their tools)
+  3. The orchestrator decides which agent(s) to delegate to
+  4. For each delegation: create a sub-call with the agent's own system prompt and tools
+  5. Sub-agent results flow back to the orchestrator
+  6. Orchestrator synthesizes a final response
+  7. All messages are stored with the appropriate agent_id for UI attribution
+- Max delegation depth: 1 (orchestrator to agent, no agent-to-agent)
+- Max sub-agent calls per turn: 5
+
+STEP 5: Update ChatOrchestrator to detect Task Groups
+- If conversation has a task_group_id, delegate to TaskGroupOrchestrator instead
+
+STEP 6: Create TaskGroupController
+- Run: php artisan make:controller TaskGroupController --no-interaction
+- index(): List available task groups (shared + personal)
+- show(TaskGroup): Task group detail with agents
+- store(StoreTaskGroupRequest): Create task group with agent assignments
+- update(UpdateTaskGroupRequest, TaskGroup): Update name, prompt, agents
+- destroy(TaskGroup): Delete
+
+- Create StoreTaskGroupRequest:
+  - name (required, string, max:255)
+  - description (nullable, string, max:1000)
+  - orchestrator_prompt (required, string, max:5000)
+  - is_shared (boolean)
+  - agents (required, array, min:1)
+  - agents.*.agent_id (required, exists:agents,id)
+  - agents.*.role_description (nullable, string, max:500)
+
+STEP 7: Add routes
+- Route::resource('task-groups', TaskGroupController::class)
+- POST /task-groups/{task_group}/start — creates a conversation from the task group
+
+STEP 8: Create Vue pages
+- resources/js/pages/TaskGroups/Index.vue
+  - Grid of task group cards: name, description, agent count, shared/personal badge
+  - "Create Task Group" button
+  - Tabs: "Shared" and "My Task Groups"
+
+- resources/js/pages/TaskGroups/Show.vue
+  - Task group detail: name, description, orchestrator prompt
+  - List of assigned agents with role descriptions
+  - "Start Conversation" button
+  - Edit/Delete buttons for authorized users
+
+- resources/js/pages/TaskGroups/Create.vue
+  - Form: name, description, orchestrator prompt (textarea), is_shared toggle
+  - Agent picker: multi-select from available agents, each with optional role_description field
+  - Preview of how the orchestrator prompt will work
+
+STEP 9: Update ChatSidebar and AgentSelector
+- Add Task Groups section to ChatSidebar or AgentSelector
+- Users can start a conversation from a Task Group in addition to selecting a single agent
+- Show Task Group conversations with a distinct visual indicator (different icon or label)
+
+STEP 10: Update ChatPanel for multi-agent display
+- When a conversation belongs to a Task Group:
+  - Show which agent generated each message (agent name + icon next to message)
+  - Show orchestrator "thinking" state when delegating
+  - Agent Activity tab in ContextPanel shows delegation chain
+
+STEP 11: Update sidebar navigation
+- Add 'Task Groups' nav item with Layers icon from Lucide
+
+STEP 12: Write tests
+- tests/Feature/TaskGroupTest.php:
+  - test('user can create a personal task group')
+  - test('admin can create a shared task group')
+  - test('user can view available task groups')
+  - test('user can start conversation from task group')
+  - test('task group orchestrator delegates to agents')
+  - test('orchestrator synthesizes sub-agent responses')
+  - test('member cannot update shared task group')
+  - test('user cannot access other teams shared task groups')
+  - test('max sub-agent calls enforced')
+
+Run: php artisan test --compact --filter=TaskGroupTest
+
+STEP 13: Run Pint and commit
+- Run: vendor/bin/pint --dirty --format agent
+- Run full test suite: php artisan test --compact
+- git add -A
+- git commit -m "feat: add Task Groups with orchestrator pattern"
+
+COMPLETION CRITERIA:
+- TaskGroup model with pivot to agents
+- TaskGroupOrchestrator delegates to sub-agents and synthesizes responses
+- CRUD for task groups (shared + personal)
+- Vue pages: index, show, create
+- Start conversation from task group
+- Chat UI shows agent attribution in multi-agent conversations
+- Sidebar nav includes Task Groups
+- All TaskGroupTest tests pass
+- Full test suite passes
+- Pint formatting passes
+
+Output <promise>PHASE_10_COMPLETE</promise> when all criteria are met.

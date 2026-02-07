@@ -1,0 +1,121 @@
+You are hardening the security of the Supportable application — audit logs, rate limiting, architecture tests, and final security review.
+
+REFERENCE FILES:
+- Design: docs/plans/2026-02-06-supportable-design.md (Section 9: Security and Multi-Tenancy)
+
+EXISTING STATE:
+- All features built (Phases 1-11)
+- Team multi-tenancy with BelongsToTeam trait and global scopes
+- Encrypted API credentials
+- Read-only SQL enforcement in SqlQueryTool
+
+SKILLS TO USE:
+- Activate pest-testing before writing tests
+- Use search-docs for Laravel rate limiting and middleware documentation
+
+TASK: Final security hardening pass — audit logs, rate limiting, architecture tests, XSS prevention.
+
+STEP 1: Create AuditLog model and migration
+- Run: php artisan make:model AuditLog -m --no-interaction
+- Migration columns: id, team_id (foreignId, constrained, cascadeOnDelete), user_id (foreignId, nullable, constrained, nullOnDelete), action (string — 'data_source.created', 'credential.created', 'member.added', etc.), auditable_type (string, nullable), auditable_id (unsignedBigInteger, nullable), metadata (json, nullable — old/new values, context), ip_address (string, nullable), user_agent (string, nullable), timestamps
+- Add index on [team_id, action, created_at]
+- Model: fillable, cast metadata as 'array', relationship: team(), user()
+
+STEP 2: Create AuditService
+- Create app/Services/Security/AuditService.php
+- log(string $action, ?Model $auditable = null, array $metadata = []): void
+  - Resolves team, user, IP, user agent from request context
+  - Creates AuditLog record
+- Methods: logCreated, logUpdated, logDeleted — convenience wrappers
+- Register as singleton
+
+STEP 3: Add audit logging to key actions
+- ApiCredentialController: log credential created, deleted
+- DataSourceController: log data source created, deleted
+- TaskGroupController: log task group created, updated, deleted
+- Team member changes: log member added, removed, role changed
+- ConversationController: log conversation created (not every message — too noisy)
+
+STEP 4: Create audit log viewer
+- Add to SubscriptionController or create AuditLogController
+- GET /settings/audit-log — list recent audit entries for team (paginated)
+- Only available to team owners/admins
+- Only for Business plan (check plan limit)
+- Create resources/js/pages/settings/AuditLog.vue
+  - Table: timestamp, user, action, details
+  - Filter by action type
+  - Follow branding
+
+STEP 5: Enhance rate limiting
+- In bootstrap/app.php or a RateLimitServiceProvider:
+  - 'chat-message': 30 per minute per user (free), 120 per minute (pro/business)
+  - 'api-credentials': 10 per minute per user
+  - 'data-source-upload': 10 per minute per user
+  - 'test-connection': 5 per minute per user
+- Apply rate limiters to appropriate routes via middleware
+
+STEP 6: Add tool invocation safety limits
+- In ChatOrchestrator: max 10 tool calls per conversation turn (already exists — verify)
+- In TaskGroupOrchestrator: max 5 sub-agent delegations per turn (already exists — verify)
+- Log a warning if limits are hit
+
+STEP 7: XSS prevention review
+- Verify all tool outputs are sanitized before rendering in Vue
+- Ensure Markdown rendering (if any) uses a sanitizer
+- Verify user-generated content (conversation titles, task group names) is escaped
+- Vue's template syntax auto-escapes by default, but verify v-html is not used unsafely
+
+STEP 8: SQL injection prevention review
+- Verify SqlQueryTool uses parameterized queries or at minimum validates query structure
+- Double-check that the read-only enforcement catches all write operations including:
+  - INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, REPLACE, MERGE
+  - GRANT, REVOKE, CALL, EXECUTE
+  - Queries with ; (multi-statement)
+
+STEP 9: Write architecture tests — tests/Architecture/SecurityTest.php
+Using Pest's architecture testing:
+- test('all tenant models use BelongsToTeam trait')
+  - Specifically check: DataSource, ApiCredential, Conversation, TaskGroup, TeamUsage, AuditLog
+- test('all tools implement ToolInterface')
+  - Check all classes in App\Services\Tools that are not abstract or interfaces
+- test('api keys are never logged')
+  - Grep for patterns that might log sensitive data
+- test('controllers use form request validation')
+  - Verify store/update methods type-hint form requests
+
+STEP 10: Write security tests — tests/Feature/SecurityTest.php
+- test('user cannot access other teams conversations')
+- test('user cannot access other teams data sources')
+- test('user cannot access other teams api credentials')
+- test('user cannot access other teams task groups')
+- test('api credentials are never returned unmasked')
+- test('sql tool rejects all write operations')
+- test('rate limiting blocks excessive requests')
+- test('audit log records credential creation')
+- test('audit log records data source deletion')
+
+Run: php artisan test --compact --filter="SecurityTest"
+
+STEP 11: Run full test suite and Pint
+- Run: vendor/bin/pint --dirty --format agent
+- Run: php artisan test --compact
+- Ensure ALL tests pass across all phases
+
+STEP 12: Commit
+- git add -A
+- git commit -m "feat: add security hardening — audit logs, rate limiting, architecture tests"
+
+COMPLETION CRITERIA:
+- AuditLog model with migration
+- AuditService logging key actions
+- Audit log viewer for Business plan teams
+- Enhanced rate limiting on all endpoints
+- Tool invocation safety limits verified
+- XSS prevention verified
+- SQL injection prevention comprehensive
+- Architecture tests verify tenant isolation and tool contracts
+- Security feature tests verify cross-tenant access prevention
+- ALL tests across ALL phases pass
+- Pint formatting passes
+
+Output <promise>PHASE_12_COMPLETE</promise> when all criteria are met.
