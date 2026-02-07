@@ -1,0 +1,194 @@
+<?php
+
+use App\Models\DataSource;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    Storage::fake('local');
+});
+
+function createUserWithTeam(string $role = 'owner'): array
+{
+    $user = User::factory()->create();
+    $team = Team::factory()->create();
+    $team->users()->attach($user->id, ['role' => $role]);
+    session(['current_team_id' => $team->id]);
+
+    return [$user, $team];
+}
+
+test('user can view data sources index', function () {
+    [$user, $team] = createUserWithTeam();
+
+    DataSource::factory()->count(3)->create(['team_id' => $team->id]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->get(route('data-sources.index'));
+
+    $response->assertSuccessful();
+    $response->assertInertia(fn ($page) => $page
+        ->component('DataSources/Index')
+        ->has('dataSources', 3)
+    );
+});
+
+test('user can create a file upload data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $files = [
+        UploadedFile::fake()->create('document.pdf', 1024, 'application/pdf'),
+        UploadedFile::fake()->create('data.csv', 512, 'text/csv'),
+    ];
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Test Documents',
+            'description' => 'Some test files',
+            'type' => 'file_upload',
+            'files' => $files,
+        ]);
+
+    $response->assertRedirect();
+
+    $dataSource = DataSource::first();
+
+    expect($dataSource)->not->toBeNull();
+    expect($dataSource->name)->toBe('Test Documents');
+    expect($dataSource->type)->toBe('file_upload');
+    expect($dataSource->status)->toBe('pending');
+    expect($dataSource->team_id)->toBe($team->id);
+});
+
+test('files are stored in team-scoped directory', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $file = UploadedFile::fake()->create('document.pdf', 1024, 'application/pdf');
+
+    $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Test Source',
+            'type' => 'file_upload',
+            'files' => [$file],
+        ]);
+
+    $dataSource = DataSource::first();
+    $expectedPath = "data-sources/{$team->id}/{$dataSource->id}";
+
+    Storage::disk('local')->assertExists($expectedPath);
+});
+
+test('document records are created per uploaded file', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $files = [
+        UploadedFile::fake()->create('doc1.pdf', 1024, 'application/pdf'),
+        UploadedFile::fake()->create('doc2.txt', 256, 'text/plain'),
+        UploadedFile::fake()->create('doc3.csv', 512, 'text/csv'),
+    ];
+
+    $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Multi File Source',
+            'type' => 'file_upload',
+            'files' => $files,
+        ]);
+
+    $dataSource = DataSource::first();
+
+    expect($dataSource->documents)->toHaveCount(3);
+    expect($dataSource->documents->pluck('title')->toArray())->toBe([
+        'doc1.pdf',
+        'doc2.txt',
+        'doc3.csv',
+    ]);
+});
+
+test('user can view a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create(['team_id' => $team->id]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->get(route('data-sources.show', $dataSource));
+
+    $response->assertSuccessful();
+    $response->assertInertia(fn ($page) => $page
+        ->component('DataSources/Show')
+        ->has('dataSource')
+    );
+});
+
+test('user can delete a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create(['team_id' => $team->id]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->delete(route('data-sources.destroy', $dataSource));
+
+    $response->assertRedirect(route('data-sources.index'));
+
+    expect(DataSource::count())->toBe(0);
+});
+
+test('user cannot access other teams data sources', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $otherTeam = Team::factory()->create();
+    $otherDataSource = DataSource::factory()->create(['team_id' => $otherTeam->id]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->get(route('data-sources.index'));
+
+    $response->assertSuccessful();
+    $response->assertInertia(fn ($page) => $page
+        ->component('DataSources/Index')
+        ->has('dataSources', 0)
+    );
+});
+
+test('validation rejects oversized files', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $file = UploadedFile::fake()->create('huge.pdf', 60000, 'application/pdf');
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Too Big',
+            'type' => 'file_upload',
+            'files' => [$file],
+        ]);
+
+    $response->assertSessionHasErrors('files.0');
+
+    expect(DataSource::count())->toBe(0);
+});
+
+test('validation rejects invalid file types', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $file = UploadedFile::fake()->create('script.exe', 100, 'application/x-msdownload');
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('data-sources.store'), [
+            'name' => 'Bad File',
+            'type' => 'file_upload',
+            'files' => [$file],
+        ]);
+
+    $response->assertSessionHasErrors('files.0');
+
+    expect(DataSource::count())->toBe(0);
+});
