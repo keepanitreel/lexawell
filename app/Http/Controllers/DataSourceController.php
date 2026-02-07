@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreDataSourceRequest;
 use App\Jobs\IndexDocumentJob;
 use App\Models\DataSource;
+use App\Services\Connectors\ConnectorFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -40,30 +41,23 @@ class DataSourceController extends Controller
 
     public function store(StoreDataSourceRequest $request): RedirectResponse
     {
+        $type = $request->validated('type');
+
         $dataSource = DataSource::create([
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
-            'type' => $request->validated('type'),
+            'type' => $type,
             'status' => 'pending',
+            'configuration' => $request->validated('configuration'),
         ]);
 
-        if ($request->validated('type') === 'file_upload' && $request->hasFile('files')) {
-            $storagePath = "data-sources/{$dataSource->team_id}/{$dataSource->id}";
-
-            foreach ($request->file('files') as $file) {
-                $path = $file->store($storagePath, 'local');
-
-                $document = $dataSource->documents()->create([
-                    'title' => $file->getClientOriginalName(),
-                    'file_path' => Storage::disk('local')->path($path),
-                    'mime_type' => $file->getMimeType(),
-                    'file_size' => $file->getSize(),
-                    'content_hash' => hash_file('sha256', $file->getRealPath()),
-                ]);
-
-                IndexDocumentJob::dispatch($document);
-            }
-        }
+        match ($type) {
+            'file_upload' => $this->handleFileUpload($dataSource, $request),
+            'database' => $this->handleDatabaseSource($dataSource),
+            's3' => $this->handleS3Source($dataSource),
+            'google_drive' => $this->handleGoogleDriveSource($dataSource),
+            default => null,
+        };
 
         return redirect()->route('data-sources.show', $dataSource)
             ->with('success', 'Data source created successfully.');
@@ -96,5 +90,61 @@ class DataSourceController extends Controller
 
         return redirect()->route('data-sources.index')
             ->with('success', 'Data source deleted successfully.');
+    }
+
+    private function handleFileUpload(DataSource $dataSource, StoreDataSourceRequest $request): void
+    {
+        if (! $request->hasFile('files')) {
+            return;
+        }
+
+        $storagePath = "data-sources/{$dataSource->team_id}/{$dataSource->id}";
+
+        foreach ($request->file('files') as $file) {
+            $path = $file->store($storagePath, 'local');
+
+            $document = $dataSource->documents()->create([
+                'title' => $file->getClientOriginalName(),
+                'file_path' => Storage::disk('local')->path($path),
+                'mime_type' => $file->getMimeType(),
+                'file_size' => $file->getSize(),
+                'content_hash' => hash_file('sha256', $file->getRealPath()),
+            ]);
+
+            IndexDocumentJob::dispatch($document);
+        }
+    }
+
+    private function handleDatabaseSource(DataSource $dataSource): void
+    {
+        $connector = ConnectorFactory::make($dataSource);
+
+        if ($connector->testConnection($dataSource)) {
+            $dataSource->update(['status' => 'ready']);
+        } else {
+            $dataSource->update([
+                'status' => 'failed',
+                'error_message' => 'Could not connect to the database. Please verify your credentials.',
+            ]);
+        }
+    }
+
+    private function handleS3Source(DataSource $dataSource): void
+    {
+        $connector = ConnectorFactory::make($dataSource);
+
+        if ($connector->testConnection($dataSource)) {
+            $dataSource->update(['status' => 'ready']);
+        } else {
+            $dataSource->update([
+                'status' => 'failed',
+                'error_message' => 'Could not connect to S3. Please verify your credentials and bucket configuration.',
+            ]);
+        }
+    }
+
+    private function handleGoogleDriveSource(DataSource $dataSource): void
+    {
+        $dataSource->update(['status' => 'pending']);
     }
 }
