@@ -9,8 +9,21 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type Team = {
+    id: number;
+    name: string;
+    slug: string;
+    personal_team: boolean;
+};
+
+export type TeamMembership = Team & {
+    role: 'owner' | 'admin' | 'member';
+};
+
 export type Auth = {
     user: User;
+    currentTeam: Team | null;
+    teams: TeamMembership[] | null;
 };
 
 export type TwoFactorConfigContent = {
