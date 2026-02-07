@@ -195,6 +195,5 @@ test('test connection validates required fields for database', function () {
         'configuration.port',
         'configuration.database',
         'configuration.username',
-        'configuration.password',
     ]);
 });

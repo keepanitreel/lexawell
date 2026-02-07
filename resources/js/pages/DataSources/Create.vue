@@ -89,22 +89,8 @@ const canProceedToStep3 = computed(() => {
         return files.value.length > 0;
     }
 
-    if (selectedType.value === 'database') {
-        return (
-            dbHost.value.trim().length > 0 &&
-            dbDatabase.value.trim().length > 0 &&
-            dbUsername.value.trim().length > 0 &&
-            dbPassword.value.trim().length > 0
-        );
-    }
-
-    if (selectedType.value === 's3') {
-        return (
-            s3Bucket.value.trim().length > 0 &&
-            s3Region.value.trim().length > 0 &&
-            s3AccessKey.value.trim().length > 0 &&
-            s3SecretKey.value.trim().length > 0
-        );
+    if (selectedType.value === 'database' || selectedType.value === 's3') {
+        return connectionResult.value?.success === true;
     }
 
     return false;

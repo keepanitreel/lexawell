@@ -74,8 +74,18 @@ class ConversationController extends Controller
         $userMessage = $request->validated('message');
 
         return new StreamedResponse(function () use ($conversation, $userMessage, $orchestrator) {
-            foreach ($orchestrator->handleStreamingMessage($conversation, $userMessage) as $event) {
-                echo 'data: '.json_encode($event)."\n\n";
+            try {
+                foreach ($orchestrator->handleStreamingMessage($conversation, $userMessage) as $event) {
+                    echo 'data: '.json_encode($event)."\n\n";
+
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
+
+                    flush();
+                }
+            } catch (\RuntimeException $e) {
+                echo 'data: '.json_encode(['type' => 'error', 'message' => $e->getMessage()])."\n\n";
 
                 if (ob_get_level() > 0) {
                     ob_flush();

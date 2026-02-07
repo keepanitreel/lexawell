@@ -31,7 +31,7 @@ class StoreDataSourceRequest extends FormRequest
             'configuration.port' => ['required_if:type,database', 'integer', 'min:1', 'max:65535'],
             'configuration.database' => ['required_if:type,database', 'string', 'max:255'],
             'configuration.username' => ['required_if:type,database', 'string', 'max:255'],
-            'configuration.password' => ['required_if:type,database', 'string', 'max:255'],
+            'configuration.password' => ['nullable', 'string', 'max:255'],
             'configuration.bucket' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.region' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.access_key' => ['required_if:type,s3', 'string', 'max:255'],

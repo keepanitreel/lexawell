@@ -307,8 +307,13 @@ class ChatOrchestrator
             return $result;
         }
 
-        $dataSource = $this->resolveDataSourceForTool($conversation, $toolCall['arguments'] ?? []);
-        $result = $tool->execute($toolCall['arguments'] ?? [], $dataSource);
+        $arguments = $toolCall['arguments'] ?? [];
+        if (is_string($arguments)) {
+            $arguments = json_decode($arguments, true) ?? [];
+        }
+
+        $dataSource = $this->resolveDataSourceForTool($conversation, $arguments);
+        $result = $tool->execute($arguments, $dataSource);
 
         $this->storeToolResult($conversation, $toolCall, $result);
 
@@ -369,7 +374,7 @@ class ChatOrchestrator
             $toolCalls[] = [
                 'id' => $chunk['id'],
                 'name' => $chunk['name'] ?? '',
-                'arguments' => [],
+                'arguments' => '',
             ];
         } elseif (isset($chunk['arguments']) && ! empty($toolCalls)) {
             $lastIndex = count($toolCalls) - 1;
