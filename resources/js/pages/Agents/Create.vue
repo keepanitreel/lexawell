@@ -1,0 +1,439 @@
+<script setup lang="ts">
+import { Head, router } from '@inertiajs/vue3';
+import { ArrowLeft } from 'lucide-vue-next';
+import { ref, watch, computed } from 'vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { store as agentsStore, index as agentsIndex } from '@/actions/App/Http/Controllers/AgentController';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { type BreadcrumbItem } from '@/types';
+
+interface AvailableTool {
+    id: number;
+    slug: string;
+    name: string;
+    description: string;
+}
+
+const props = defineProps<{
+    availableTools: AvailableTool[];
+}>();
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Agents', href: '/agents' },
+    { title: 'Create' },
+];
+
+const name = ref('');
+const slug = ref('');
+const slugManuallyEdited = ref(false);
+const description = ref('');
+const icon = ref('Bot');
+const isActive = ref(true);
+const supportedDataSourceTypes = ref<string[]>(['file_upload']);
+
+// Prompt fields
+const promptPersona = ref('');
+const promptInstructions = ref('');
+const promptConstraints = ref('');
+const promptOutputFormat = ref('');
+const advancedMode = ref(false);
+const systemPrompt = ref('');
+
+// Tools
+const enabledTools = ref<Record<number, boolean>>({});
+const toolConfigurations = ref<Record<number, Record<string, string>>>({});
+
+const errors = ref<Record<string, string>>({});
+const processing = ref(false);
+
+const iconOptions = [
+    'Bot', 'Brain', 'BookOpen', 'Database', 'FileSearch',
+    'Search', 'MessageSquare', 'Sparkles', 'Zap', 'Globe',
+    'Code', 'FileText', 'BarChart', 'Shield', 'Lightbulb',
+];
+
+const dataSourceTypes = [
+    { value: 'file_upload', label: 'File Upload' },
+    { value: 'database', label: 'Database' },
+    { value: 's3', label: 'S3 Storage' },
+    { value: 'google_drive', label: 'Google Drive' },
+];
+
+const canSubmit = computed(() => {
+    return name.value.trim().length > 0
+        && slug.value.trim().length > 0
+        && description.value.trim().length > 0
+        && supportedDataSourceTypes.value.length > 0;
+});
+
+watch(name, (newName) => {
+    if (!slugManuallyEdited.value) {
+        slug.value = newName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+    }
+});
+
+function toggleDataSourceType(type: string) {
+    const index = supportedDataSourceTypes.value.indexOf(type);
+    if (index === -1) {
+        supportedDataSourceTypes.value.push(type);
+    } else {
+        supportedDataSourceTypes.value.splice(index, 1);
+    }
+}
+
+function toggleTool(toolId: number) {
+    enabledTools.value[toolId] = !enabledTools.value[toolId];
+}
+
+function submit() {
+    processing.value = true;
+    errors.value = {};
+
+    const tools = Object.entries(enabledTools.value)
+        .filter(([, enabled]) => enabled)
+        .map(([toolId]) => ({
+            tool_id: Number(toolId),
+            configuration: Object.keys(toolConfigurations.value[Number(toolId)] || {}).length > 0
+                ? toolConfigurations.value[Number(toolId)]
+                : null,
+        }));
+
+    router.post(agentsStore.url(), {
+        name: name.value,
+        slug: slug.value,
+        description: description.value,
+        icon: icon.value,
+        supported_data_source_types: supportedDataSourceTypes.value,
+        is_active: isActive.value,
+        system_prompt: advancedMode.value ? systemPrompt.value || null : null,
+        prompt_persona: !advancedMode.value ? promptPersona.value || null : null,
+        prompt_instructions: !advancedMode.value ? promptInstructions.value || null : null,
+        prompt_constraints: !advancedMode.value ? promptConstraints.value || null : null,
+        prompt_output_format: !advancedMode.value ? promptOutputFormat.value || null : null,
+        tools,
+    }, {
+        onError: (errs) => {
+            errors.value = errs;
+            processing.value = false;
+        },
+        onFinish: () => {
+            processing.value = false;
+        },
+    });
+}
+</script>
+
+<template>
+    <Head title="Create Agent" />
+
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex h-full flex-1 flex-col gap-6 p-4">
+            <div class="mx-auto w-full max-w-2xl space-y-8">
+                <!-- Header -->
+                <div>
+                    <h1 class="text-2xl font-semibold">Create Agent</h1>
+                    <p class="text-muted-foreground mt-1 text-sm">
+                        Configure an AI agent with a custom prompt and tools.
+                    </p>
+                </div>
+
+                <!-- Basic Info -->
+                <section class="space-y-4">
+                    <h2 class="text-lg font-medium">Basic Information</h2>
+
+                    <div>
+                        <Label for="name">Name</Label>
+                        <Input
+                            id="name"
+                            v-model="name"
+                            placeholder="e.g. Document Analyst"
+                            class="mt-1.5"
+                        />
+                        <p v-if="errors.name" class="mt-1 text-sm text-destructive">
+                            {{ errors.name }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <Label for="slug">Slug</Label>
+                        <Input
+                            id="slug"
+                            v-model="slug"
+                            placeholder="e.g. document-analyst"
+                            class="mt-1.5"
+                            @input="slugManuallyEdited = true"
+                        />
+                        <p v-if="errors.slug" class="mt-1 text-sm text-destructive">
+                            {{ errors.slug }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <Label for="icon">Icon</Label>
+                        <select
+                            id="icon"
+                            v-model="icon"
+                            class="border-input bg-background text-foreground mt-1.5 flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs"
+                        >
+                            <option v-for="opt in iconOptions" :key="opt" :value="opt">
+                                {{ opt }}
+                            </option>
+                        </select>
+                        <p v-if="errors.icon" class="mt-1 text-sm text-destructive">
+                            {{ errors.icon }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <Label for="description">Description</Label>
+                        <textarea
+                            id="description"
+                            v-model="description"
+                            rows="3"
+                            class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                            placeholder="Describe what this agent does..."
+                        />
+                        <p v-if="errors.description" class="mt-1 text-sm text-destructive">
+                            {{ errors.description }}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <Checkbox
+                            id="is-active"
+                            :model-value="isActive"
+                            @update:model-value="isActive = !!$event"
+                        />
+                        <Label for="is-active" class="cursor-pointer">Active</Label>
+                    </div>
+                </section>
+
+                <!-- Data Source Types -->
+                <section class="space-y-4">
+                    <h2 class="text-lg font-medium">Supported Data Sources</h2>
+                    <p class="text-muted-foreground text-sm">
+                        Choose which data source types this agent can work with.
+                    </p>
+
+                    <div class="flex flex-wrap gap-4">
+                        <div
+                            v-for="type in dataSourceTypes"
+                            :key="type.value"
+                            class="flex items-center gap-2"
+                        >
+                            <Checkbox
+                                :id="`ds-${type.value}`"
+                                :model-value="supportedDataSourceTypes.includes(type.value)"
+                                @update:model-value="toggleDataSourceType(type.value)"
+                            />
+                            <Label :for="`ds-${type.value}`" class="cursor-pointer">
+                                {{ type.label }}
+                            </Label>
+                        </div>
+                    </div>
+                    <p v-if="errors.supported_data_source_types" class="text-sm text-destructive">
+                        {{ errors.supported_data_source_types }}
+                    </p>
+                </section>
+
+                <!-- Prompt Builder -->
+                <section class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-medium">System Prompt</h2>
+                        <div class="flex items-center gap-2">
+                            <Checkbox
+                                id="advanced-mode"
+                                :model-value="advancedMode"
+                                @update:model-value="advancedMode = !!$event"
+                            />
+                            <Label for="advanced-mode" class="cursor-pointer text-sm">
+                                Advanced Mode
+                            </Label>
+                        </div>
+                    </div>
+
+                    <template v-if="!advancedMode">
+                        <div>
+                            <Label for="persona">Persona / Role</Label>
+                            <textarea
+                                id="persona"
+                                v-model="promptPersona"
+                                rows="2"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                placeholder="a helpful document analyst that specializes in extracting insights from uploaded files"
+                            />
+                            <p class="text-muted-foreground mt-1 text-xs">
+                                Completes the sentence "You are..."
+                            </p>
+                            <p v-if="errors.prompt_persona" class="mt-1 text-sm text-destructive">
+                                {{ errors.prompt_persona }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <Label for="instructions">Instructions</Label>
+                            <textarea
+                                id="instructions"
+                                v-model="promptInstructions"
+                                rows="4"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                placeholder="When a user asks a question, search through the available documents to find relevant information. Provide citations and page references when possible."
+                            />
+                            <p v-if="errors.prompt_instructions" class="mt-1 text-sm text-destructive">
+                                {{ errors.prompt_instructions }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <Label for="constraints">Constraints</Label>
+                            <textarea
+                                id="constraints"
+                                v-model="promptConstraints"
+                                rows="3"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                placeholder="Never fabricate information. If you cannot find the answer in the documents, say so clearly."
+                            />
+                            <p v-if="errors.prompt_constraints" class="mt-1 text-sm text-destructive">
+                                {{ errors.prompt_constraints }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <Label for="output-format">Output Format</Label>
+                            <textarea
+                                id="output-format"
+                                v-model="promptOutputFormat"
+                                rows="3"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                placeholder="Respond in markdown. Use bullet points for lists and code blocks for SQL queries."
+                            />
+                            <p v-if="errors.prompt_output_format" class="mt-1 text-sm text-destructive">
+                                {{ errors.prompt_output_format }}
+                            </p>
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <div>
+                            <Label for="system-prompt">Raw System Prompt</Label>
+                            <textarea
+                                id="system-prompt"
+                                v-model="systemPrompt"
+                                rows="12"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 font-mono text-sm shadow-xs"
+                                placeholder="You are a helpful assistant..."
+                            />
+                            <p class="text-muted-foreground mt-1 text-xs">
+                                This raw prompt will be sent directly to the LLM. Structured fields are ignored in advanced mode.
+                            </p>
+                            <p v-if="errors.system_prompt" class="mt-1 text-sm text-destructive">
+                                {{ errors.system_prompt }}
+                            </p>
+                        </div>
+                    </template>
+                </section>
+
+                <!-- Tools -->
+                <section class="space-y-4">
+                    <h2 class="text-lg font-medium">Tools</h2>
+                    <p class="text-muted-foreground text-sm">
+                        Enable tools this agent can use during conversations.
+                    </p>
+
+                    <div v-if="props.availableTools.length === 0" class="text-muted-foreground text-sm">
+                        No tools available. Tools are registered at the system level.
+                    </div>
+
+                    <div v-else class="space-y-3">
+                        <div
+                            v-for="tool in props.availableTools"
+                            :key="tool.id"
+                            class="rounded-lg border border-border p-4"
+                        >
+                            <div class="flex items-start gap-3">
+                                <Checkbox
+                                    :id="`tool-${tool.id}`"
+                                    :model-value="!!enabledTools[tool.id]"
+                                    class="mt-0.5"
+                                    @update:model-value="toggleTool(tool.id)"
+                                />
+                                <div class="flex-1">
+                                    <Label :for="`tool-${tool.id}`" class="cursor-pointer font-medium">
+                                        {{ tool.name }}
+                                    </Label>
+                                    <p class="text-muted-foreground mt-0.5 text-sm">
+                                        {{ tool.description }}
+                                    </p>
+
+                                    <!-- Tool configuration (when enabled) -->
+                                    <div v-if="enabledTools[tool.id]" class="mt-3 space-y-2 border-t border-border pt-3">
+                                        <p class="text-muted-foreground text-xs">
+                                            Configuration (optional key-value pairs)
+                                        </p>
+                                        <div class="flex gap-2">
+                                            <Input
+                                                placeholder="Key (e.g. max_results)"
+                                                class="flex-1"
+                                                @keydown.enter.prevent="($event: KeyboardEvent) => {
+                                                    const input = $event.target as HTMLInputElement;
+                                                    if (input.value) {
+                                                        if (!toolConfigurations[tool.id]) toolConfigurations[tool.id] = {};
+                                                        toolConfigurations[tool.id][input.value] = '';
+                                                        input.value = '';
+                                                    }
+                                                }"
+                                            />
+                                        </div>
+                                        <div
+                                            v-for="(value, key) in toolConfigurations[tool.id]"
+                                            :key="key"
+                                            class="flex items-center gap-2"
+                                        >
+                                            <span class="text-muted-foreground w-32 shrink-0 truncate text-sm">
+                                                {{ key }}
+                                            </span>
+                                            <Input
+                                                :model-value="value"
+                                                placeholder="Value"
+                                                class="flex-1"
+                                                @update:model-value="toolConfigurations[tool.id][key as string] = ($event as string)"
+                                            />
+                                            <button
+                                                class="text-muted-foreground hover:text-destructive text-sm"
+                                                @click="delete toolConfigurations[tool.id][key as string]"
+                                            >
+                                                &times;
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Actions -->
+                <div class="flex justify-between border-t border-border pt-6">
+                    <Button variant="outline" as-child>
+                        <a :href="agentsIndex.url()">
+                            <ArrowLeft class="mr-2 size-4" />
+                            Cancel
+                        </a>
+                    </Button>
+                    <Button
+                        :disabled="!canSubmit || processing"
+                        @click="submit"
+                    >
+                        {{ processing ? 'Creating...' : 'Create Agent' }}
+                    </Button>
+                </div>
+            </div>
+        </div>
+    </AppLayout>
+</template>
