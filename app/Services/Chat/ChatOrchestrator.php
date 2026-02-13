@@ -199,7 +199,7 @@ class ChatOrchestrator
     private function buildSystemPrompt(Conversation $conversation): string
     {
         $agent = $conversation->agent;
-        $prompt = $agent->system_prompt;
+        $prompt = $agent->assembleSystemPrompt();
 
         $dataSources = DataSource::withoutGlobalScopes()
             ->where('team_id', $conversation->team_id)

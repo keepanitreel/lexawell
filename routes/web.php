@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DataSourceController;
 use App\Http\Controllers\TaskGroupController;
@@ -22,6 +23,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('data-sources/test-connection', TestConnectionController::class)
         ->middleware('throttle:test-connection')
         ->name('data-sources.test-connection');
+
+    Route::resource('agents', AgentController::class)
+        ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
     Route::resource('data-sources', DataSourceController::class)
         ->only(['index', 'show', 'create', 'store', 'edit', 'update', 'destroy']);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeam;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Agent extends Model
 {
     /** @use HasFactory<\Database\Factories\AgentFactory> */
-    use HasFactory;
+    use BelongsToTeam, HasFactory;
 
     /**
      * @var list<string>
@@ -19,6 +20,10 @@ class Agent extends Model
         'name',
         'description',
         'system_prompt',
+        'prompt_persona',
+        'prompt_instructions',
+        'prompt_constraints',
+        'prompt_output_format',
         'icon',
         'supported_data_source_types',
         'is_active',
@@ -40,6 +45,39 @@ class Agent extends Model
      */
     public function tools(): BelongsToMany
     {
-        return $this->belongsToMany(Tool::class, 'agent_tool')->withTimestamps();
+        return $this->belongsToMany(Tool::class, 'agent_tool')
+            ->withPivot('configuration')
+            ->withTimestamps()
+            ->using(AgentToolPivot::class);
+    }
+
+    /**
+     * Build the system prompt from structured fields or return the raw prompt.
+     */
+    public function assembleSystemPrompt(): string
+    {
+        if (! empty($this->system_prompt)) {
+            return $this->system_prompt;
+        }
+
+        $sections = [];
+
+        if (! empty($this->prompt_persona)) {
+            $sections[] = "You are {$this->prompt_persona}.";
+        }
+
+        if (! empty($this->prompt_instructions)) {
+            $sections[] = "## Instructions\n{$this->prompt_instructions}";
+        }
+
+        if (! empty($this->prompt_constraints)) {
+            $sections[] = "## Constraints\n{$this->prompt_constraints}";
+        }
+
+        if (! empty($this->prompt_output_format)) {
+            $sections[] = "## Output Format\n{$this->prompt_output_format}";
+        }
+
+        return implode("\n\n", $sections);
     }
 }

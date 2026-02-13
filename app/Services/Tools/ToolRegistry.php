@@ -46,4 +46,22 @@ class ToolRegistry
             fn (ToolInterface $tool) => in_array($tool->slug(), $toolSlugs),
         )->values();
     }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function configurationForAgent(Agent $agent): array
+    {
+        $configurations = [];
+
+        foreach ($agent->tools as $tool) {
+            $config = $tool->pivot?->configuration;
+
+            if (is_array($config) && count($config) > 0) {
+                $configurations[$tool->slug] = $config;
+            }
+        }
+
+        return $configurations;
+    }
 }

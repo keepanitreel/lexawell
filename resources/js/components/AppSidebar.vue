@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, Database, LayoutGrid, MessageSquare } from 'lucide-vue-next';
+import { BookOpen, Bot, Database, LayoutGrid, MessageSquare } from 'lucide-vue-next';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -28,6 +28,11 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Agents',
+        href: '/agents',
+        icon: Bot,
     },
     {
         title: 'Data Sources',

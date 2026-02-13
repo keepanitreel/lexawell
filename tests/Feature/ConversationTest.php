@@ -5,7 +5,6 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Team;
 use App\Models\User;
-use Database\Seeders\AgentToolSeeder;
 
 beforeEach(function () {
     $this->withoutVite();
@@ -24,8 +23,7 @@ function createAuthUserWithTeam(string $role = 'owner'): array
 test('user can create a conversation', function () {
     [$user, $team] = createAuthUserWithTeam();
 
-    (new AgentToolSeeder)->run();
-    $agent = Agent::where('slug', 'document-analyst')->first();
+    $agent = Agent::factory()->create(['team_id' => $team->id]);
 
     $response = $this->actingAs($user)
         ->withSession(['current_team_id' => $team->id])
@@ -65,6 +63,7 @@ test('user can view conversation with messages', function () {
     $response->assertSuccessful();
     $response->assertInertia(fn ($page) => $page
         ->component('Conversations/Show')
+        ->where('sidebarOpen', true)
         ->has('conversation')
         ->has('conversation.messages', 3)
     );
@@ -88,6 +87,7 @@ test('user can list conversations', function () {
     $response->assertSuccessful();
     $response->assertInertia(fn ($page) => $page
         ->component('Conversations/Index')
+        ->where('sidebarOpen', true)
         ->has('conversations', 3)
     );
 });

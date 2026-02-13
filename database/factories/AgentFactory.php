@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Team;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -15,6 +16,7 @@ class AgentFactory extends Factory
     public function definition(): array
     {
         return [
+            'team_id' => Team::factory(),
             'slug' => fake()->unique()->slug(2),
             'name' => fake()->words(3, true),
             'description' => fake()->sentence(),
