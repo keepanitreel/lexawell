@@ -16,6 +16,7 @@ import {
 import { ref, computed, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -97,6 +98,16 @@ const canSubmit = computed(() => {
     }
 
     return false;
+});
+
+const currentConfiguration = computed<Record<string, unknown>>(() => {
+    if (selectedType.value === 'database') {
+        return { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value };
+    }
+    if (selectedType.value === 's3') {
+        return { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+    }
+    return {};
 });
 
 // Watch driver changes to update default port
@@ -626,10 +637,17 @@ function submit() {
                     <div v-if="selectedType === 'database' || selectedType === 's3'" class="mt-6">
                         <hr class="mb-6 border-border" />
                         <div>
-                            <Label for="ai-context">
-                                Help the AI understand your data
-                                <span class="text-muted-foreground">(optional)</span>
-                            </Label>
+                            <div class="flex items-center justify-between">
+                                <Label for="ai-context">
+                                    Help the AI understand your data
+                                    <span class="text-muted-foreground">(optional)</span>
+                                </Label>
+                                <ContextAssistant
+                                    v-model="aiContext"
+                                    :type="selectedType"
+                                    :configuration="currentConfiguration"
+                                />
+                            </div>
                             <textarea
                                 id="ai-context"
                                 v-model="aiContext"

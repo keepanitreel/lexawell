@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -106,10 +107,17 @@ function submit() {
                     </div>
 
                     <div v-if="dataSource.type === 'database' || dataSource.type === 's3'">
-                        <Label for="ai-context">
-                            Help the AI understand your data
-                            <span class="text-muted-foreground">(optional)</span>
-                        </Label>
+                        <div class="flex items-center justify-between">
+                            <Label for="ai-context">
+                                Help the AI understand your data
+                                <span class="text-muted-foreground">(optional)</span>
+                            </Label>
+                            <ContextAssistant
+                                v-model="aiContext"
+                                :type="dataSource.type"
+                                :data-source-id="dataSource.id"
+                            />
+                        </div>
                         <textarea
                             id="ai-context"
                             v-model="aiContext"

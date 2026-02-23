@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\DataSourceContextController;
 use App\Http\Controllers\DataSourceController;
 use App\Http\Controllers\TaskGroupController;
 use App\Http\Controllers\TestConnectionController;
@@ -23,6 +24,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('data-sources/test-connection', TestConnectionController::class)
         ->middleware('throttle:test-connection')
         ->name('data-sources.test-connection');
+
+    Route::post('data-sources/generate-context', DataSourceContextController::class)
+        ->name('data-sources.generate-context');
 
     Route::resource('agents', AgentController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
