@@ -41,7 +41,7 @@ class ConversationController extends Controller
         $conversation = Conversation::create([
             'user_id' => Auth::id(),
             'agent_id' => $agent->id,
-            'title' => $request->validated('title') ?? $agent->name.' conversation',
+            'title' => $request->validated('title'),
         ]);
 
         app(AuditService::class)->logCreated($conversation, 'conversation.created');

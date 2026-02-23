@@ -226,3 +226,70 @@ test('updates conversation token counts', function () {
     expect($conversation->total_input_tokens)->toBe(100)
         ->and($conversation->total_output_tokens)->toBe(50);
 });
+
+test('first user message sets conversation title', function () {
+    [$conversation] = setupConversation();
+
+    // Clear the factory-generated title to simulate a new conversation
+    $conversation->update(['title' => null]);
+
+    \Illuminate\Support\Facades\Http::fake([
+        'api.openai.com/*' => \Illuminate\Support\Facades\Http::response([
+            'choices' => [[
+                'message' => ['role' => 'assistant', 'content' => 'Hello!'],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ]),
+    ]);
+
+    $orchestrator = app(ChatOrchestrator::class);
+    $orchestrator->handleMessage($conversation, 'Show me all users in the database');
+
+    $conversation->refresh();
+    expect($conversation->title)->toBe('Show me all users in the database');
+});
+
+test('first user message title is truncated at 80 chars', function () {
+    [$conversation] = setupConversation();
+
+    $conversation->update(['title' => null]);
+
+    \Illuminate\Support\Facades\Http::fake([
+        'api.openai.com/*' => \Illuminate\Support\Facades\Http::response([
+            'choices' => [[
+                'message' => ['role' => 'assistant', 'content' => 'Sure!'],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ]),
+    ]);
+
+    $longMessage = str_repeat('a', 120);
+    $orchestrator = app(ChatOrchestrator::class);
+    $orchestrator->handleMessage($conversation, $longMessage);
+
+    $conversation->refresh();
+    expect(strlen($conversation->title))->toBeLessThanOrEqual(83); // 80 + '...'
+});
+
+test('title is not changed if already set', function () {
+    [$conversation] = setupConversation();
+
+    // Title is already set by factory as 'Test Conversation'
+    \Illuminate\Support\Facades\Http::fake([
+        'api.openai.com/*' => \Illuminate\Support\Facades\Http::response([
+            'choices' => [[
+                'message' => ['role' => 'assistant', 'content' => 'Hello!'],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ]),
+    ]);
+
+    $orchestrator = app(ChatOrchestrator::class);
+    $orchestrator->handleMessage($conversation, 'A new message');
+
+    $conversation->refresh();
+    expect($conversation->title)->toBe('Test Conversation');
+});

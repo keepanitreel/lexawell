@@ -31,6 +31,7 @@ class ChatOrchestrator
         $this->planLimitService->enforce($team, 'send_message');
 
         $userMsg = $this->storeMessage($conversation, 'user', $userMessage);
+        $this->setInitialTitleIfNeeded($conversation, $userMessage);
 
         TeamUsage::currentForTeam($team)->incrementMetric('messages_sent');
 
@@ -84,6 +85,7 @@ class ChatOrchestrator
         $this->planLimitService->enforce($team, 'send_message');
 
         $this->storeMessage($conversation, 'user', $userMessage);
+        $this->setInitialTitleIfNeeded($conversation, $userMessage);
 
         TeamUsage::currentForTeam($team)->incrementMetric('messages_sent');
 
@@ -143,12 +145,58 @@ class ChatOrchestrator
             $conversation->increment('total_input_tokens', $inputTokens);
             $conversation->increment('total_output_tokens', $outputTokens);
 
+            $newTitle = $this->generateSmartTitle($conversation, $userMessage, $fullContent);
+            if ($newTitle) {
+                yield ['type' => 'title_updated', 'title' => $newTitle];
+            }
+
             yield ['type' => 'message_complete', 'content' => ''];
 
             return;
         }
 
         yield ['type' => 'message_complete', 'content' => 'Maximum tool iterations reached.'];
+    }
+
+    private function generateSmartTitle(Conversation $conversation, string $userMessage, string $assistantResponse): ?string
+    {
+        // Only generate for the first exchange
+        $messageCount = $conversation->messages()->count();
+        if ($messageCount > 5) {
+            return null;
+        }
+
+        try {
+            $provider = $this->resolveProvider($conversation);
+            $response = $provider->chat([
+                ['role' => 'system', 'content' => 'Generate a concise 3-8 word title for this conversation. Return ONLY the title text, nothing else. No quotes.'],
+                ['role' => 'user', 'content' => "User asked: {$userMessage}\n\nAssistant replied: ".mb_substr($assistantResponse, 0, 500)],
+            ]);
+
+            $title = trim($response->content);
+            if ($title && mb_strlen($title) <= 100) {
+                $conversation->update(['title' => $title]);
+
+                return $title;
+            }
+        } catch (\Throwable) {
+            // Title generation is non-critical; keep the truncated message title
+        }
+
+        return null;
+    }
+
+    private function setInitialTitleIfNeeded(Conversation $conversation, string $userMessage): void
+    {
+        if ($conversation->title !== null) {
+            return;
+        }
+
+        $title = mb_strlen($userMessage) > 80
+            ? mb_substr($userMessage, 0, 80).'...'
+            : $userMessage;
+
+        $conversation->update(['title' => $title]);
     }
 
     private function storeMessage(
