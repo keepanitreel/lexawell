@@ -69,6 +69,15 @@ class ConversationController extends Controller
         ]);
     }
 
+    public function destroy(Conversation $conversation): RedirectResponse
+    {
+        app(AuditService::class)->logDeleted($conversation, 'conversation.deleted');
+
+        $conversation->delete();
+
+        return redirect()->route('conversations.index');
+    }
+
     public function sendMessage(SendMessageRequest $request, Conversation $conversation, ChatOrchestrator $orchestrator): StreamedResponse
     {
         $userMessage = $request->validated('message');

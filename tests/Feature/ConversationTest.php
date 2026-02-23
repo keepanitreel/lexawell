@@ -125,3 +125,45 @@ test('conversation requires valid agent', function () {
 
     $response->assertSessionHasErrors('agent_id');
 });
+
+test('user can delete own conversation', function () {
+    [$user, $team] = createAuthUserWithTeam();
+
+    $agent = Agent::factory()->create();
+
+    $conversation = Conversation::factory()->create([
+        'team_id' => $team->id,
+        'user_id' => $user->id,
+        'agent_id' => $agent->id,
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->delete(route('conversations.destroy', $conversation));
+
+    $response->assertRedirect(route('conversations.index'));
+    expect(Conversation::find($conversation->id))->toBeNull();
+});
+
+test('user cannot delete other teams conversation', function () {
+    [$user, $team] = createAuthUserWithTeam();
+
+    $otherTeam = Team::factory()->create();
+    $otherUser = User::factory()->create();
+    $otherTeam->users()->attach($otherUser->id, ['role' => 'owner']);
+
+    $agent = Agent::factory()->create();
+
+    $otherConversation = Conversation::factory()->create([
+        'team_id' => $otherTeam->id,
+        'user_id' => $otherUser->id,
+        'agent_id' => $agent->id,
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->delete(route('conversations.destroy', $otherConversation));
+
+    $response->assertNotFound();
+    expect(Conversation::withoutGlobalScopes()->find($otherConversation->id))->not->toBeNull();
+});

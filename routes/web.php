@@ -33,7 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('data-sources.reindex');
 
     Route::resource('conversations', ConversationController::class)
-        ->only(['index', 'store', 'show']);
+        ->only(['index', 'store', 'show', 'destroy']);
     Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage'])
         ->middleware('throttle:chat-message')
         ->name('conversations.message');
