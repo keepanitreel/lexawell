@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Plus } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { index as conversationsIndex, show as conversationsShow } from '@/routes/conversations';
+import { show as conversationsShow } from '@/routes/conversations';
 
 type Conversation = {
     id: number;
@@ -19,10 +18,6 @@ type Conversation = {
 const props = defineProps<{
     conversations: Conversation[];
     activeConversationId?: number;
-}>();
-
-const emit = defineEmits<{
-    newConversation: [];
 }>();
 
 const { isCurrentUrl } = useCurrentUrl();
@@ -65,10 +60,6 @@ const groupedConversations = computed<GroupedConversations[]>(() => {
         .map(([label, conversations]) => ({ label, conversations }));
 });
 
-function getAgentIcon(agent: Conversation['agent']): string {
-    return agent?.icon ?? '💬';
-}
-
 function formatTime(dateString: string): string {
     const date = new Date(dateString);
     const now = new Date();
@@ -90,13 +81,6 @@ function formatTime(dateString: string): string {
 
 <template>
     <div class="flex h-full flex-col">
-        <div class="flex items-center gap-2 border-b border-border p-3">
-            <Button class="w-full gap-2" size="sm" @click="emit('newConversation')">
-                <Plus class="size-4" />
-                New Conversation
-            </Button>
-        </div>
-
         <div class="flex-1 overflow-y-auto">
             <div v-if="conversations.length === 0" class="p-4 text-center text-sm text-muted-foreground">
                 No conversations yet. Start one by selecting an agent.
@@ -111,17 +95,25 @@ function formatTime(dateString: string): string {
                         v-for="conversation in group.conversations"
                         :key="conversation.id"
                         :href="conversationsShow.url(conversation.id)"
-                        class="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-sidebar-accent"
+                        class="group relative flex flex-col gap-0.5 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
                         :class="{
                             'bg-primary/10 text-primary': activeConversationId === conversation.id,
                             'text-sidebar-foreground': activeConversationId !== conversation.id,
                         }"
                     >
-                        <span class="shrink-0 text-base">{{ getAgentIcon(conversation.agent) }}</span>
-                        <span class="min-w-0 flex-1 truncate">{{ conversation.title }}</span>
-                        <span class="shrink-0 text-xs text-muted-foreground">
-                            {{ formatTime(conversation.updated_at) }}
-                        </span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium">
+                                {{ conversation.title || 'New conversation' }}
+                            </span>
+                            <span class="shrink-0 text-xs text-muted-foreground">
+                                {{ formatTime(conversation.updated_at) }}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <Badge variant="secondary" class="h-4 px-1.5 text-[10px] font-normal opacity-70">
+                                {{ conversation.agent?.name ?? 'Assistant' }}
+                            </Badge>
+                        </div>
                     </Link>
                 </div>
             </div>
