@@ -14,11 +14,24 @@ export type ToolCall = {
     status: string;
 };
 
+function getCsrfHeaders(): Record<string, string> {
+    // Prefer the XSRF-TOKEN cookie (refreshed by Laravel on every response, stays current with SPA navigation)
+    const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
+    if (match) {
+        return { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) };
+    }
+
+    // Fallback to meta tag (only set on initial full page load)
+    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+    return { 'X-CSRF-TOKEN': token };
+}
+
 export function useChat(conversationId: number, initialMessages: ChatMessage[] = []) {
     const messages = ref<ChatMessage[]>([...initialMessages]);
     const isStreaming = ref(false);
     const currentToolCall = ref<ToolCall | null>(null);
     const error = ref<string | null>(null);
+    const title = ref<string | null>(null);
 
     async function sendMessage(content: string) {
         if (isStreaming.value) return;
@@ -39,15 +52,15 @@ export function useChat(conversationId: number, initialMessages: ChatMessage[] =
 
         try {
             const url = sendMessageAction.url(conversationId);
-            const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 
             const response = await fetch(url, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'text/event-stream',
-                    'X-CSRF-TOKEN': csrfToken,
                     'X-Requested-With': 'XMLHttpRequest',
+                    ...getCsrfHeaders(),
                 },
                 body: JSON.stringify({ message: content }),
             });
@@ -141,6 +154,11 @@ export function useChat(conversationId: number, initialMessages: ChatMessage[] =
                     messages.value.push(toolMessage);
                     break;
                 }
+                case 'title_updated': {
+                    title.value = event.title as string;
+                    document.title = `${event.title} - Supportable`;
+                    break;
+                }
                 case 'message_complete': {
                     if (assistantMessage && event.message_id) {
                         assistantMessage.id = event.message_id as number;
@@ -161,6 +179,7 @@ export function useChat(conversationId: number, initialMessages: ChatMessage[] =
         isStreaming,
         currentToolCall,
         error,
+        title,
         sendMessage,
     };
 }
