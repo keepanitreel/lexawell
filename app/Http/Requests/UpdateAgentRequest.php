@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateAgentRequest extends FormRequest
 {
@@ -20,21 +19,13 @@ class UpdateAgentRequest extends FormRequest
      */
     public function rules(): array
     {
-        $teamId = $this->user()->currentTeam()?->id;
-
         return [
             'name' => ['required', 'string', 'max:255'],
-            'slug' => [
-                'required',
-                'string',
-                'max:255',
-                'alpha_dash',
-                Rule::unique('agents')->where('team_id', $teamId)->ignore($this->route('agent')),
-            ],
             'description' => ['required', 'string', 'max:1000'],
             'icon' => ['required', 'string', 'max:50'],
-            'supported_data_source_types' => ['required', 'array', 'min:1'],
-            'supported_data_source_types.*' => ['string', 'in:file_upload,database,s3,google_drive'],
+            'data_sources' => ['nullable', 'array'],
+            'data_sources.*.data_source_id' => ['required', 'integer', 'exists:data_sources,id'],
+            'data_sources.*.priority' => ['integer', 'min:0', 'max:100'],
             'is_active' => ['boolean'],
             'system_prompt' => ['nullable', 'string', 'max:10000'],
             'prompt_persona' => ['nullable', 'string', 'max:2000'],

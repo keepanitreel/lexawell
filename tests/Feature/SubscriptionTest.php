@@ -33,7 +33,7 @@ test('plan limits are enforced on message sending', function () {
     $team->update(['plan' => 'free']);
 
     (new AgentToolSeeder)->run();
-    $agent = Agent::where('slug', 'document-analyst')->first();
+    $agent = Agent::where('name', 'Document Analyst')->first();
 
     ApiCredential::withoutGlobalScopes()->create([
         'team_id' => $team->id,

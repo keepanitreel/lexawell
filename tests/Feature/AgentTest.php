@@ -9,9 +9,9 @@ beforeEach(function () {
 });
 
 test('agents are seeded with correct tools', function () {
-    $documentAnalyst = Agent::where('slug', 'document-analyst')->first();
-    $databaseExplorer = Agent::where('slug', 'database-explorer')->first();
-    $researchAssistant = Agent::where('slug', 'research-assistant')->first();
+    $documentAnalyst = Agent::where('name', 'Document Analyst')->first();
+    $databaseExplorer = Agent::where('name', 'Database Explorer')->first();
+    $researchAssistant = Agent::where('name', 'Research Assistant')->first();
 
     expect($documentAnalyst)->not->toBeNull()
         ->and($databaseExplorer)->not->toBeNull()
@@ -28,8 +28,8 @@ test('agents are seeded with correct tools', function () {
 });
 
 test('agent has correct supported data source types', function () {
-    $documentAnalyst = Agent::where('slug', 'document-analyst')->first();
-    $databaseExplorer = Agent::where('slug', 'database-explorer')->first();
+    $documentAnalyst = Agent::where('name', 'Document Analyst')->first();
+    $databaseExplorer = Agent::where('name', 'Database Explorer')->first();
 
     expect($documentAnalyst->supported_data_source_types)->toBe(['file_upload', 'google_drive', 's3'])
         ->and($databaseExplorer->supported_data_source_types)->toBe(['database']);
@@ -41,8 +41,7 @@ test('agents have required attributes', function () {
     expect($agents)->toHaveCount(3);
 
     foreach ($agents as $agent) {
-        expect($agent->slug)->not->toBeEmpty()
-            ->and($agent->name)->not->toBeEmpty()
+        expect($agent->name)->not->toBeEmpty()
             ->and($agent->description)->not->toBeEmpty()
             ->and($agent->system_prompt)->not->toBeEmpty()
             ->and($agent->icon)->not->toBeEmpty()

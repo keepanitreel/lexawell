@@ -97,12 +97,12 @@ class TaskGroupOrchestrator
             }
 
             $args = $this->parseDelegationArgs($delegation);
-            $agentSlug = $args['agent_slug'] ?? '';
+            $agentId = $args['agent_id'] ?? '';
             $task = $args['task'] ?? '';
 
-            $agent = $taskGroup->agents->firstWhere('slug', $agentSlug);
+            $agent = $taskGroup->agents->firstWhere('id', (int) $agentId);
             if (! $agent) {
-                $this->storeMessage($conversation, 'tool', "Agent '{$agentSlug}' not found.", metadata: [
+                $this->storeMessage($conversation, 'tool', "Agent with ID '{$agentId}' not found.", metadata: [
                     'tool_call_id' => $delegation['id'] ?? '',
                     'tool_name' => 'delegate_to_agent',
                     'success' => false,
@@ -186,12 +186,12 @@ class TaskGroupOrchestrator
             }
 
             $args = $toolCall['arguments'] ?? [];
-            $agentSlug = $args['agent_slug'] ?? '';
+            $agentId = $args['agent_id'] ?? '';
             $task = $args['task'] ?? '';
 
-            $agent = $taskGroup->agents->firstWhere('slug', $agentSlug);
+            $agent = $taskGroup->agents->firstWhere('id', (int) $agentId);
             if (! $agent) {
-                $this->storeMessage($conversation, 'tool', "Agent '{$agentSlug}' not found.", metadata: [
+                $this->storeMessage($conversation, 'tool', "Agent with ID '{$agentId}' not found.", metadata: [
                     'tool_call_id' => $toolCall['id'] ?? '',
                     'tool_name' => 'delegate_to_agent',
                     'success' => false,
@@ -229,7 +229,7 @@ class TaskGroupOrchestrator
         foreach ($taskGroup->agents as $agent) {
             $roleDesc = $agent->pivot->role_description ?? $agent->description;
             $toolNames = $agent->tools->pluck('name')->join(', ');
-            $prompt .= "\n### {$agent->name} (slug: {$agent->slug})\n";
+            $prompt .= "\n### {$agent->name} (ID: {$agent->id})\n";
             $prompt .= "Role: {$roleDesc}\n";
             if ($toolNames) {
                 $prompt .= "Tools: {$toolNames}\n";
@@ -242,13 +242,13 @@ class TaskGroupOrchestrator
     }
 
     /**
-     * Build the delegation tool schema with valid agent slugs as an enum.
+     * Build the delegation tool schema with valid agent IDs as an enum.
      *
      * @return array<string, mixed>
      */
     private function buildDelegationTool(TaskGroup $taskGroup): array
     {
-        $agentSlugs = $taskGroup->agents->pluck('slug')->toArray();
+        $agentIds = $taskGroup->agents->pluck('id')->map(fn ($id) => (string) $id)->toArray();
 
         return [
             'slug' => 'delegate_to_agent',
@@ -256,17 +256,17 @@ class TaskGroupOrchestrator
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
-                    'agent_slug' => [
+                    'agent_id' => [
                         'type' => 'string',
-                        'description' => 'The slug of the agent to delegate to.',
-                        'enum' => $agentSlugs,
+                        'description' => 'The ID of the agent to delegate to.',
+                        'enum' => $agentIds,
                     ],
                     'task' => [
                         'type' => 'string',
                         'description' => 'The specific task or question for the agent to handle.',
                     ],
                 ],
-                'required' => ['agent_slug', 'task'],
+                'required' => ['agent_id', 'task'],
             ],
         ];
     }

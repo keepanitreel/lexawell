@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { Plus } from 'lucide-vue-next';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
+    SidebarMenuAction,
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
@@ -32,6 +34,11 @@ const { isCurrentUrl } = useCurrentUrl();
                         <span>{{ item.title }}</span>
                     </Link>
                 </SidebarMenuButton>
+                <SidebarMenuAction v-if="item.action" as-child>
+                    <Link :href="item.action.href" :title="item.action.title">
+                        <Plus />
+                    </Link>
+                </SidebarMenuAction>
             </SidebarMenuItem>
         </SidebarMenu>
     </SidebarGroup>

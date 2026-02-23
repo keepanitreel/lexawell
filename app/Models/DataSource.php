@@ -7,6 +7,7 @@ use App\Services\Connectors\ConnectorFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DataSource extends Model
@@ -40,6 +41,16 @@ class DataSource extends Model
             'schema_cache' => 'array',
             'schema_cached_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsToMany<Agent, $this>
+     */
+    public function agents(): BelongsToMany
+    {
+        return $this->belongsToMany(Agent::class, 'agent_data_source')
+            ->withPivot('priority')
+            ->withTimestamps();
     }
 
     /**

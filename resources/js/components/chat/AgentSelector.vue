@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 type Agent = {
     id: number;
     name: string;
-    slug: string;
     icon: string;
     description: string;
     supported_data_source_types?: string[] | null;

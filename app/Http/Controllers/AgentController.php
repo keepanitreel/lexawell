@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreAgentRequest;
 use App\Http\Requests\UpdateAgentRequest;
 use App\Models\Agent;
+use App\Models\DataSource;
 use App\Models\Tool;
 use App\Services\Security\AuditService;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,7 @@ class AgentController extends Controller
     public function index(): Response
     {
         $agents = Agent::query()
-            ->with('tools')
+            ->with(['tools', 'dataSources:data_sources.id,data_sources.name,data_sources.type'])
             ->latest()
             ->get();
 
@@ -29,20 +30,22 @@ class AgentController extends Controller
     public function create(): Response
     {
         $tools = Tool::where('is_active', true)->get(['id', 'slug', 'name', 'description']);
+        $dataSources = DataSource::query()
+            ->where('status', 'ready')
+            ->get(['id', 'name', 'type', 'status']);
 
         return Inertia::render('Agents/Create', [
             'availableTools' => $tools,
+            'availableDataSources' => $dataSources,
         ]);
     }
 
     public function store(StoreAgentRequest $request): RedirectResponse
     {
         $agent = Agent::create([
-            'slug' => $request->validated('slug'),
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'icon' => $request->validated('icon'),
-            'supported_data_source_types' => $request->validated('supported_data_source_types'),
             'is_active' => $request->validated('is_active', true),
             'system_prompt' => $request->validated('system_prompt'),
             'prompt_persona' => $request->validated('prompt_persona'),
@@ -52,6 +55,7 @@ class AgentController extends Controller
         ]);
 
         $this->syncTools($agent, $request->validated('tools', []));
+        $this->syncDataSources($agent, $request->validated('data_sources', []));
 
         app(AuditService::class)->logCreated($agent, 'agent.created');
 
@@ -63,12 +67,16 @@ class AgentController extends Controller
     {
         Gate::authorize('view', $agent);
 
-        $agent->load('tools');
+        $agent->load(['tools', 'dataSources']);
         $tools = Tool::where('is_active', true)->get(['id', 'slug', 'name', 'description']);
+        $dataSources = DataSource::query()
+            ->where('status', 'ready')
+            ->get(['id', 'name', 'type', 'status']);
 
         return Inertia::render('Agents/Edit', [
             'agent' => $agent,
             'availableTools' => $tools,
+            'availableDataSources' => $dataSources,
         ]);
     }
 
@@ -77,11 +85,9 @@ class AgentController extends Controller
         Gate::authorize('update', $agent);
 
         $agent->update([
-            'slug' => $request->validated('slug'),
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'icon' => $request->validated('icon'),
-            'supported_data_source_types' => $request->validated('supported_data_source_types'),
             'is_active' => $request->validated('is_active', true),
             'system_prompt' => $request->validated('system_prompt'),
             'prompt_persona' => $request->validated('prompt_persona'),
@@ -91,6 +97,7 @@ class AgentController extends Controller
         ]);
 
         $this->syncTools($agent, $request->validated('tools', []));
+        $this->syncDataSources($agent, $request->validated('data_sources', []));
 
         return redirect()->route('agents.edit', $agent)
             ->with('success', 'Agent updated successfully.');
@@ -106,6 +113,18 @@ class AgentController extends Controller
 
         return redirect()->route('agents.index')
             ->with('success', 'Agent deleted successfully.');
+    }
+
+    /**
+     * @param  array<int, array{data_source_id: int, priority?: int}>  $dataSources
+     */
+    private function syncDataSources(Agent $agent, array $dataSources): void
+    {
+        $syncData = [];
+        foreach ($dataSources as $ds) {
+            $syncData[$ds['data_source_id']] = ['priority' => $ds['priority'] ?? 0];
+        }
+        $agent->dataSources()->sync($syncData);
     }
 
     /**

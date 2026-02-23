@@ -7,10 +7,15 @@ use App\Models\ApiCredential;
 use App\Models\DataSource;
 use App\Services\Connectors\ConnectorFactory;
 use App\Services\LlmProviders\LlmProviderFactory;
+use App\Services\LlmProviders\LlmStreamChunk;
+use App\Services\Tools\SqlQueryTool;
+use App\Services\Tools\ToolResult;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataSourceContextController extends Controller
 {
+    private const MAX_TOOL_ITERATIONS = 5;
+
     public function __invoke(GenerateContextRequest $request): StreamedResponse
     {
         $team = $request->user()->currentTeam();
@@ -29,36 +34,63 @@ class DataSourceContextController extends Controller
         $messages = $this->buildMessages($systemPrompt, $request->validated('messages'));
 
         $provider = LlmProviderFactory::make($credential);
+        $dataSource = $this->resolveDataSource($request);
+        $tools = $this->getToolSchemas($request->validated('type'), $dataSource);
 
-        return new StreamedResponse(function () use ($provider, $messages) {
+        return new StreamedResponse(function () use ($provider, $messages, $tools, $dataSource) {
             try {
-                foreach ($provider->stream($messages) as $chunk) {
-                    if ($chunk->contentDelta) {
-                        echo 'data: '.json_encode(['type' => 'content_delta', 'content' => $chunk->contentDelta])."\n\n";
+                $iterations = 0;
 
-                        if (ob_get_level() > 0) {
-                            ob_flush();
+                while ($iterations < self::MAX_TOOL_ITERATIONS) {
+                    $fullContent = '';
+                    $toolCalls = [];
+
+                    foreach ($provider->stream($messages, $tools) as $chunk) {
+                        /** @var LlmStreamChunk $chunk */
+                        if ($chunk->contentDelta) {
+                            $fullContent .= $chunk->contentDelta;
+                            $this->sendEvent(['type' => 'content_delta', 'content' => $chunk->contentDelta]);
                         }
 
-                        flush();
+                        if ($chunk->toolCall) {
+                            $this->accumulateToolCall($toolCalls, $chunk->toolCall);
+
+                            if (! empty($chunk->toolCall['name'])) {
+                                $this->sendEvent(['type' => 'tool_call', 'tool' => $chunk->toolCall['name']]);
+                            }
+                        }
                     }
+
+                    if (! empty($toolCalls)) {
+                        // Add assistant message with tool calls to history
+                        $messages[] = ['role' => 'assistant', 'content' => $fullContent ?: null, 'tool_calls' => $toolCalls];
+
+                        foreach ($toolCalls as $toolCall) {
+                            $result = $this->executeToolCall($toolCall, $dataSource);
+                            $this->sendEvent(['type' => 'tool_result', 'tool' => $toolCall['name'] ?? '', 'result' => $result->content]);
+
+                            // Add tool result to message history for next iteration
+                            $messages[] = [
+                                'role' => 'tool',
+                                'tool_call_id' => $toolCall['id'] ?? '',
+                                'content' => $result->content,
+                            ];
+                        }
+
+                        $iterations++;
+
+                        continue;
+                    }
+
+                    // No tool calls — done
+                    $this->sendEvent(['type' => 'done']);
+
+                    return;
                 }
 
-                echo 'data: '.json_encode(['type' => 'done'])."\n\n";
-
-                if (ob_get_level() > 0) {
-                    ob_flush();
-                }
-
-                flush();
+                $this->sendEvent(['type' => 'done']);
             } catch (\Throwable $e) {
-                echo 'data: '.json_encode(['type' => 'error', 'message' => $e->getMessage()])."\n\n";
-
-                if (ob_get_level() > 0) {
-                    ob_flush();
-                }
-
-                flush();
+                $this->sendEvent(['type' => 'error', 'message' => $e->getMessage()]);
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',
@@ -136,6 +168,7 @@ Your goal is to help them write a clear, concise description that covers:
 Guidelines:
 - Be conversational and helpful
 - Ask clarifying questions if the schema alone isn't enough to understand the domain
+- You have access to a sql_query tool — use it to explore the actual data (e.g. sample rows, distinct values, row counts) to better understand the data source
 - When you have enough information, provide a suggested context prompt wrapped in triple backticks with the label "context", like:
 
 ```context
@@ -162,7 +195,7 @@ PROMPT;
 
     /**
      * @param  list<array{role: string, content: string}>  $userMessages
-     * @return list<array{role: string, content: string}>
+     * @return list<array<string, mixed>>
      */
     private function buildMessages(string $systemPrompt, array $userMessages): array
     {
@@ -173,5 +206,103 @@ PROMPT;
         }
 
         return $messages;
+    }
+
+    private function resolveDataSource(GenerateContextRequest $request): ?DataSource
+    {
+        if ($request->validated('data_source_id')) {
+            return DataSource::find($request->validated('data_source_id'));
+        }
+
+        if ($request->validated('type') === 'database' && $request->validated('configuration')) {
+            $dataSource = new DataSource([
+                'type' => 'database',
+                'configuration' => $request->validated('configuration'),
+            ]);
+
+            // Set a fake ID so SqlQueryTool can create a dynamic connection name
+            $dataSource->id = 0;
+
+            return $dataSource;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function getToolSchemas(string $type, ?DataSource $dataSource): array
+    {
+        if ($type !== 'database' || ! $dataSource) {
+            return [];
+        }
+
+        $tool = app(SqlQueryTool::class);
+
+        return [[
+            'slug' => $tool->slug(),
+            'description' => $tool->description(),
+            'input_schema' => $tool->inputSchema(),
+        ]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $toolCall
+     */
+    private function executeToolCall(array $toolCall, ?DataSource $dataSource): ToolResult
+    {
+        $toolSlug = $toolCall['name'] ?? '';
+
+        if ($toolSlug !== 'sql_query') {
+            return ToolResult::error("Unknown tool: {$toolSlug}");
+        }
+
+        $arguments = $toolCall['arguments'] ?? [];
+        if (is_string($arguments)) {
+            $arguments = json_decode($arguments, true) ?? [];
+        }
+
+        if (! $dataSource) {
+            return ToolResult::error('No data source available for tool execution.');
+        }
+
+        return app(SqlQueryTool::class)->execute($arguments, $dataSource);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $toolCalls
+     * @param  array<string, mixed>  $chunk
+     */
+    private function accumulateToolCall(array &$toolCalls, array $chunk): void
+    {
+        if (isset($chunk['id']) && $chunk['id']) {
+            $toolCalls[] = [
+                'id' => $chunk['id'],
+                'name' => $chunk['name'] ?? '',
+                'arguments' => '',
+            ];
+        } elseif (isset($chunk['arguments']) && ! empty($toolCalls)) {
+            $lastIndex = count($toolCalls) - 1;
+            $existing = $toolCalls[$lastIndex]['arguments'] ?? '';
+
+            if (is_string($existing)) {
+                $toolCalls[$lastIndex]['arguments'] = $existing.$chunk['arguments'];
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function sendEvent(array $data): void
+    {
+        echo 'data: '.json_encode($data)."\n\n";
+
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
     }
 }

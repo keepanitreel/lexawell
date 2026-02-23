@@ -15,7 +15,7 @@ const props = defineProps<{
         id: number;
         title: string;
         status: string;
-        agent: { id: number; name: string; icon: string; slug: string } | null;
+        agent: { id: number; name: string; icon: string } | null;
         messages: Array<{
             id: number;
             role: 'user' | 'assistant' | 'tool';
@@ -36,7 +36,6 @@ const props = defineProps<{
     agents: Array<{
         id: number;
         name: string;
-        slug: string;
         icon: string;
         description: string;
     }>;

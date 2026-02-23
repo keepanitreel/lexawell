@@ -84,11 +84,36 @@ class DataSourceController extends Controller
 
     public function update(UpdateDataSourceRequest $request, DataSource $dataSource): RedirectResponse
     {
-        $dataSource->update([
+        $updates = [
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'ai_context' => $request->validated('ai_context'),
-        ]);
+        ];
+
+        $configuration = $request->validated('configuration');
+
+        if ($configuration) {
+            // Merge with existing config, preserving password if not provided
+            $existing = $dataSource->configuration ?? [];
+            if (empty($configuration['password']) && ! empty($existing['password'])) {
+                $configuration['password'] = $existing['password'];
+            }
+            if (empty($configuration['secret_key']) && ! empty($existing['secret_key'])) {
+                $configuration['secret_key'] = $existing['secret_key'];
+            }
+
+            $updates['configuration'] = $configuration;
+        }
+
+        $dataSource->update($updates);
+
+        if ($configuration) {
+            match ($dataSource->type) {
+                'database' => $this->handleDatabaseSource($dataSource),
+                's3' => $this->handleS3Source($dataSource),
+                default => null,
+            };
+        }
 
         return redirect()->route('data-sources.show', $dataSource)
             ->with('success', 'Data source updated successfully.');

@@ -156,7 +156,7 @@ export function useChat(conversationId: number, initialMessages: ChatMessage[] =
                 }
                 case 'title_updated': {
                     title.value = event.title as string;
-                    document.title = `${event.title} - Supportable`;
+                    document.title = `${event.title} - LexaWell`;
                     break;
                 }
                 case 'message_complete': {

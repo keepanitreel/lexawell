@@ -257,3 +257,68 @@ test('ai_context validation rejects content over 5000 characters', function () {
 
     $response->assertSessionHasErrors('ai_context');
 });
+
+test('user can update a data source configuration', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create([
+        'team_id' => $team->id,
+        'type' => 'database',
+        'configuration' => [
+            'driver' => 'pgsql',
+            'host' => 'old-host',
+            'port' => 5432,
+            'database' => 'old_db',
+            'username' => 'old_user',
+            'password' => 'old_pass',
+        ],
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('data-sources.update', $dataSource), [
+            'name' => $dataSource->name,
+            'configuration' => [
+                'driver' => 'pgsql',
+                'host' => 'new-host',
+                'port' => 5432,
+                'database' => 'new_db',
+                'username' => 'new_user',
+            ],
+        ]);
+
+    $response->assertRedirect(route('data-sources.show', $dataSource));
+
+    $dataSource->refresh();
+    expect($dataSource->configuration['host'])->toBe('new-host')
+        ->and($dataSource->configuration['database'])->toBe('new_db')
+        ->and($dataSource->configuration['username'])->toBe('new_user')
+        ->and($dataSource->configuration['password'])->toBe('old_pass');
+});
+
+test('updating without configuration preserves existing configuration', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create([
+        'team_id' => $team->id,
+        'type' => 'database',
+        'configuration' => [
+            'driver' => 'pgsql',
+            'host' => 'my-host',
+            'port' => 5432,
+            'database' => 'my_db',
+            'username' => 'my_user',
+            'password' => 'my_pass',
+        ],
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('data-sources.update', $dataSource), [
+            'name' => 'Updated Name',
+        ]);
+
+    $dataSource->refresh();
+    expect($dataSource->name)->toBe('Updated Name')
+        ->and($dataSource->configuration['host'])->toBe('my-host');
+});

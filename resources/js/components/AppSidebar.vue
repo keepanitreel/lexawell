@@ -23,6 +23,10 @@ const mainNavItems: NavItem[] = [
         title: 'Chat',
         href: conversationsIndex(),
         icon: MessageSquare,
+        action: {
+            href: conversationsIndex(),
+            title: 'New Conversation',
+        },
     },
     {
         title: 'Dashboard',

@@ -20,7 +20,7 @@ function setupConversation(): array
 
     (new AgentToolSeeder)->run();
 
-    $agent = Agent::where('slug', 'document-analyst')->first();
+    $agent = Agent::where('name', 'Document Analyst')->first();
 
     ApiCredential::withoutGlobalScopes()->create([
         'team_id' => $team->id,

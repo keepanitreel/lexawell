@@ -45,7 +45,6 @@ test('user can create an agent with structured prompt fields', function () {
         ->withSession(['current_team_id' => $team->id])
         ->post(route('agents.store'), [
             'name' => 'Document Analyst',
-            'slug' => 'document-analyst',
             'description' => 'Analyzes uploaded documents.',
             'icon' => 'FileSearch',
             'supported_data_source_types' => ['file_upload', 'google_drive'],
@@ -62,7 +61,6 @@ test('user can create an agent with structured prompt fields', function () {
 
     expect($agent)->not->toBeNull()
         ->and($agent->name)->toBe('Document Analyst')
-        ->and($agent->slug)->toBe('document-analyst')
         ->and($agent->team_id)->toBe($team->id)
         ->and($agent->prompt_persona)->toBe('a helpful document analyst')
         ->and($agent->prompt_instructions)->toBe('Search through documents to find answers.')
@@ -76,7 +74,6 @@ test('user can create an agent with raw system prompt', function () {
         ->withSession(['current_team_id' => $team->id])
         ->post(route('agents.store'), [
             'name' => 'Custom Agent',
-            'slug' => 'custom-agent',
             'description' => 'A custom agent.',
             'icon' => 'Bot',
             'supported_data_source_types' => ['database'],
@@ -115,14 +112,12 @@ test('user can update an agent', function () {
     $agent = Agent::factory()->create([
         'team_id' => $team->id,
         'name' => 'Old Name',
-        'slug' => 'old-name',
     ]);
 
     $response = $this->actingAs($user)
         ->withSession(['current_team_id' => $team->id])
         ->put(route('agents.update', $agent), [
             'name' => 'New Name',
-            'slug' => 'new-name',
             'description' => 'Updated description.',
             'icon' => 'Brain',
             'supported_data_source_types' => ['database'],
@@ -135,7 +130,6 @@ test('user can update an agent', function () {
     $agent->refresh();
 
     expect($agent->name)->toBe('New Name')
-        ->and($agent->slug)->toBe('new-name')
         ->and($agent->icon)->toBe('Brain')
         ->and($agent->is_active)->toBeFalse();
 });
@@ -180,7 +174,6 @@ test('member role cannot update agents', function () {
         ->withSession(['current_team_id' => $team->id])
         ->put(route('agents.update', $agent), [
             'name' => 'Hacked',
-            'slug' => 'hacked',
             'description' => 'Hacked.',
             'icon' => 'Bot',
             'supported_data_source_types' => ['file_upload'],
@@ -208,7 +201,7 @@ test('validation rejects missing required fields', function () {
         ->withSession(['current_team_id' => $team->id])
         ->post(route('agents.store'), []);
 
-    $response->assertSessionHasErrors(['name', 'slug', 'description', 'icon', 'supported_data_source_types']);
+    $response->assertSessionHasErrors(['name', 'description', 'icon', 'supported_data_source_types']);
 });
 
 test('tools are synced with configuration on create', function () {
@@ -220,7 +213,6 @@ test('tools are synced with configuration on create', function () {
         ->withSession(['current_team_id' => $team->id])
         ->post(route('agents.store'), [
             'name' => 'Tool Agent',
-            'slug' => 'tool-agent',
             'description' => 'An agent with tools.',
             'icon' => 'Bot',
             'supported_data_source_types' => ['file_upload'],
@@ -250,7 +242,6 @@ test('tools are synced on update', function () {
         ->withSession(['current_team_id' => $team->id])
         ->put(route('agents.update', $agent), [
             'name' => $agent->name,
-            'slug' => $agent->slug,
             'description' => $agent->description,
             'icon' => $agent->icon,
             'supported_data_source_types' => $agent->supported_data_source_types,

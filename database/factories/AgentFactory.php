@@ -17,12 +17,10 @@ class AgentFactory extends Factory
     {
         return [
             'team_id' => Team::factory(),
-            'slug' => fake()->unique()->slug(2),
             'name' => fake()->words(3, true),
             'description' => fake()->sentence(),
             'system_prompt' => fake()->paragraph(),
             'icon' => 'Bot',
-            'supported_data_source_types' => ['file_upload'],
             'is_active' => true,
         ];
     }

@@ -18,13 +18,18 @@ interface AgentTool {
     pivot?: { configuration: Record<string, string> | null };
 }
 
+interface AgentDataSource {
+    id: number;
+    name: string;
+    type: string;
+    pivot: { priority: number };
+}
+
 interface Agent {
     id: number;
-    slug: string;
     name: string;
     description: string;
     icon: string;
-    supported_data_source_types: string[];
     is_active: boolean;
     system_prompt: string | null;
     prompt_persona: string | null;
@@ -32,6 +37,7 @@ interface Agent {
     prompt_constraints: string | null;
     prompt_output_format: string | null;
     tools: AgentTool[];
+    data_sources: AgentDataSource[];
 }
 
 interface AvailableTool {
@@ -41,9 +47,17 @@ interface AvailableTool {
     description: string;
 }
 
+interface AvailableDataSource {
+    id: number;
+    name: string;
+    type: string;
+    status: string;
+}
+
 const props = defineProps<{
     agent: Agent;
     availableTools: AvailableTool[];
+    availableDataSources: AvailableDataSource[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -52,11 +66,17 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const name = ref(props.agent.name);
-const slug = ref(props.agent.slug);
 const description = ref(props.agent.description);
 const icon = ref(props.agent.icon);
 const isActive = ref(props.agent.is_active);
-const supportedDataSourceTypes = ref<string[]>([...props.agent.supported_data_source_types]);
+const enabledDataSources = ref<Record<number, boolean>>({});
+const dataSourcePriorities = ref<Record<number, number>>({});
+
+// Initialize from existing agent data sources
+for (const ds of props.agent.data_sources) {
+    enabledDataSources.value[ds.id] = true;
+    dataSourcePriorities.value[ds.id] = ds.pivot.priority;
+}
 
 // Prompt fields
 const promptPersona = ref(props.agent.prompt_persona ?? '');
@@ -86,28 +106,10 @@ const iconOptions = [
     'Code', 'FileText', 'BarChart', 'Shield', 'Lightbulb',
 ];
 
-const dataSourceTypes = [
-    { value: 'file_upload', label: 'File Upload' },
-    { value: 'database', label: 'Database' },
-    { value: 's3', label: 'S3 Storage' },
-    { value: 'google_drive', label: 'Google Drive' },
-];
-
 const canSubmit = computed(() => {
     return name.value.trim().length > 0
-        && slug.value.trim().length > 0
-        && description.value.trim().length > 0
-        && supportedDataSourceTypes.value.length > 0;
+        && description.value.trim().length > 0;
 });
-
-function toggleDataSourceType(type: string) {
-    const index = supportedDataSourceTypes.value.indexOf(type);
-    if (index === -1) {
-        supportedDataSourceTypes.value.push(type);
-    } else {
-        supportedDataSourceTypes.value.splice(index, 1);
-    }
-}
 
 function toggleTool(toolId: number) {
     enabledTools.value[toolId] = !enabledTools.value[toolId];
@@ -126,12 +128,18 @@ function submit() {
                 : null,
         }));
 
+    const dataSources = Object.entries(enabledDataSources.value)
+        .filter(([, enabled]) => enabled)
+        .map(([id]) => ({
+            data_source_id: Number(id),
+            priority: dataSourcePriorities.value[Number(id)] ?? 0,
+        }));
+
     router.put(agentsUpdate.url(props.agent.id), {
         name: name.value,
-        slug: slug.value,
         description: description.value,
         icon: icon.value,
-        supported_data_source_types: supportedDataSourceTypes.value,
+        data_sources: dataSources,
         is_active: isActive.value,
         system_prompt: advancedMode.value ? systemPrompt.value || null : null,
         prompt_persona: !advancedMode.value ? promptPersona.value || null : null,
@@ -194,19 +202,6 @@ function deleteAgent() {
                     </div>
 
                     <div>
-                        <Label for="slug">Slug</Label>
-                        <Input
-                            id="slug"
-                            v-model="slug"
-                            placeholder="e.g. document-analyst"
-                            class="mt-1.5"
-                        />
-                        <p v-if="errors.slug" class="mt-1 text-sm text-destructive">
-                            {{ errors.slug }}
-                        </p>
-                    </div>
-
-                    <div>
                         <Label for="icon">Icon</Label>
                         <select
                             id="icon"
@@ -246,31 +241,50 @@ function deleteAgent() {
                     </div>
                 </section>
 
-                <!-- Data Source Types -->
+                <!-- Data Sources -->
                 <section class="space-y-4">
-                    <h2 class="text-lg font-medium">Supported Data Sources</h2>
+                    <h2 class="text-lg font-medium">Data Sources</h2>
                     <p class="text-muted-foreground text-sm">
-                        Choose which data source types this agent can work with.
+                        Choose which data sources this agent can access.
                     </p>
 
-                    <div class="flex flex-wrap gap-4">
+                    <div v-if="props.availableDataSources.length === 0" class="text-muted-foreground text-sm">
+                        No data sources available. Create a data source first.
+                    </div>
+
+                    <div v-else class="space-y-3">
                         <div
-                            v-for="type in dataSourceTypes"
-                            :key="type.value"
-                            class="flex items-center gap-2"
+                            v-for="ds in props.availableDataSources"
+                            :key="ds.id"
+                            class="flex items-center gap-3 rounded-lg border border-border p-3"
                         >
                             <Checkbox
-                                :id="`ds-${type.value}`"
-                                :model-value="supportedDataSourceTypes.includes(type.value)"
-                                @update:model-value="toggleDataSourceType(type.value)"
+                                :id="`ds-${ds.id}`"
+                                :model-value="!!enabledDataSources[ds.id]"
+                                @update:model-value="enabledDataSources[ds.id] = !!$event"
                             />
-                            <Label :for="`ds-${type.value}`" class="cursor-pointer">
-                                {{ type.label }}
-                            </Label>
+                            <div class="flex-1">
+                                <Label :for="`ds-${ds.id}`" class="cursor-pointer font-medium">
+                                    {{ ds.name }}
+                                </Label>
+                                <p class="text-muted-foreground text-xs">{{ ds.type }}</p>
+                            </div>
+                            <div v-if="enabledDataSources[ds.id]" class="flex items-center gap-2">
+                                <Label :for="`ds-priority-${ds.id}`" class="text-xs text-muted-foreground">Priority</Label>
+                                <Input
+                                    :id="`ds-priority-${ds.id}`"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    :model-value="String(dataSourcePriorities[ds.id] ?? 0)"
+                                    class="w-20"
+                                    @update:model-value="dataSourcePriorities[ds.id] = Number($event)"
+                                />
+                            </div>
                         </div>
                     </div>
-                    <p v-if="errors.supported_data_source_types" class="text-sm text-destructive">
-                        {{ errors.supported_data_source_types }}
+                    <p v-if="errors.data_sources" class="text-sm text-destructive">
+                        {{ errors.data_sources }}
                     </p>
                 </section>
 

@@ -20,12 +20,12 @@ class TaskGroupController extends Controller
         $taskGroups = TaskGroup::query()
             ->withoutGlobalScopes()
             ->availableFor(Auth::user())
-            ->with('agents:id,name,slug,icon')
+            ->with('agents:id,name,icon')
             ->withCount('agents')
             ->latest()
             ->get();
 
-        $agents = Agent::where('is_active', true)->get(['id', 'name', 'slug', 'icon', 'description']);
+        $agents = Agent::where('is_active', true)->get(['id', 'name', 'icon', 'description']);
 
         return Inertia::render('TaskGroups/Index', [
             'taskGroups' => $taskGroups,
@@ -35,7 +35,7 @@ class TaskGroupController extends Controller
 
     public function create(): Response
     {
-        $agents = Agent::where('is_active', true)->get(['id', 'name', 'slug', 'icon', 'description']);
+        $agents = Agent::where('is_active', true)->get(['id', 'name', 'icon', 'description']);
 
         return Inertia::render('TaskGroups/Create', [
             'agents' => $agents,
@@ -73,7 +73,7 @@ class TaskGroupController extends Controller
     {
         $this->authorize('view', $taskGroup);
 
-        $taskGroup->load(['agents:id,name,slug,icon,description', 'user:id,name']);
+        $taskGroup->load(['agents:id,name,icon,description', 'user:id,name']);
 
         return Inertia::render('TaskGroups/Show', [
             'taskGroup' => $taskGroup,

@@ -50,15 +50,12 @@ class AgentToolSeeder extends Seeder
     {
         $agents = [
             [
-                'slug' => 'document-analyst',
                 'name' => 'Document Analyst',
                 'description' => 'Analyzes uploaded documents, searches through indexed content, and provides summaries and insights from your files.',
                 'system_prompt' => 'You are a Document Analyst. You help users find information in their uploaded documents, extract key insights, and summarize content. Use the document search tool to find relevant passages, the file reader to access full document content, and the summarizer to create concise overviews.',
                 'icon' => 'FileSearch',
-                'supported_data_source_types' => ['file_upload', 'google_drive', 's3'],
             ],
             [
-                'slug' => 'database-explorer',
                 'name' => 'Database Explorer',
                 'description' => 'Queries connected databases to answer questions about your data, generate reports, and explore table structures.',
                 'system_prompt' => <<<'PROMPT'
@@ -77,21 +74,18 @@ RESPONDING TO USERS:
 - Keep responses concise — lead with the answer, then explain if needed.
 PROMPT,
                 'icon' => 'Database',
-                'supported_data_source_types' => ['database'],
             ],
             [
-                'slug' => 'research-assistant',
                 'name' => 'Research Assistant',
                 'description' => 'A versatile assistant that can search documents, query databases, read files, and synthesize information across all your data sources.',
                 'system_prompt' => 'You are a Research Assistant with access to all data source types. Help users by searching documents for relevant information, querying databases for data, reading files for detailed content, and summarizing findings. Combine information from multiple sources to provide comprehensive answers.',
                 'icon' => 'BookOpen',
-                'supported_data_source_types' => ['file_upload', 'google_drive', 's3', 'database'],
             ],
         ];
 
         foreach ($agents as $agentData) {
             Agent::updateOrCreate(
-                ['slug' => $agentData['slug']],
+                ['name' => $agentData['name']],
                 $agentData,
             );
         }
@@ -100,13 +94,13 @@ PROMPT,
     private function linkAgentsToTools(): void
     {
         $agentTools = [
-            'document-analyst' => ['document_search', 'file_reader', 'summarizer'],
-            'database-explorer' => ['sql_query', 'summarizer'],
-            'research-assistant' => ['document_search', 'sql_query', 'file_reader', 'summarizer'],
+            'Document Analyst' => ['document_search', 'file_reader', 'summarizer'],
+            'Database Explorer' => ['sql_query', 'summarizer'],
+            'Research Assistant' => ['document_search', 'sql_query', 'file_reader', 'summarizer'],
         ];
 
-        foreach ($agentTools as $agentSlug => $toolSlugs) {
-            $agent = Agent::where('slug', $agentSlug)->first();
+        foreach ($agentTools as $agentName => $toolSlugs) {
+            $agent = Agent::where('name', $agentName)->first();
             $toolIds = Tool::whereIn('slug', $toolSlugs)->pluck('id');
 
             if ($agent) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Send, Sparkles } from 'lucide-vue-next';
+import { Database, Loader2, Send, Sparkles } from 'lucide-vue-next';
 import { nextTick, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,8 +12,9 @@ import {
 import DataSourceContextController from '@/actions/App/Http/Controllers/DataSourceContextController';
 
 type ChatMessage = {
-    role: 'user' | 'assistant';
+    role: 'user' | 'assistant' | 'tool';
     content: string;
+    toolName?: string;
 };
 
 const props = defineProps<{
@@ -31,6 +32,7 @@ const open = ref(false);
 const messages = ref<ChatMessage[]>([]);
 const inputMessage = ref('');
 const isStreaming = ref(false);
+const toolActivity = ref<string | null>(null);
 const error = ref<string | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
 const textarea = ref<HTMLTextAreaElement | null>(null);
@@ -64,9 +66,10 @@ watch(open, (isOpen) => {
 
 async function sendToApi(chatMessages: ChatMessage[]) {
     isStreaming.value = true;
+    toolActivity.value = null;
     error.value = null;
 
-    const assistantMessage: ChatMessage = { role: 'assistant', content: '' };
+    let assistantMessage: ChatMessage = { role: 'assistant', content: '' };
     messages.value.push(assistantMessage);
     scrollToBottom();
 
@@ -121,6 +124,17 @@ async function sendToApi(chatMessages: ChatMessage[]) {
                         assistantMessage.content += event.content;
                         messages.value = [...messages.value];
                         scrollToBottom();
+                    } else if (event.type === 'tool_call') {
+                        toolActivity.value = event.tool === 'sql_query' ? 'Running SQL query...' : `Using ${event.tool}...`;
+                        scrollToBottom();
+                    } else if (event.type === 'tool_result') {
+                        toolActivity.value = null;
+                        messages.value.push({ role: 'tool', content: event.result, toolName: event.tool });
+                        // Start a new assistant message for the next response
+                        assistantMessage = { role: 'assistant', content: '' };
+                        messages.value.push(assistantMessage);
+                        messages.value = [...messages.value];
+                        scrollToBottom();
                     } else if (event.type === 'error') {
                         error.value = event.message;
                     }
@@ -129,10 +143,18 @@ async function sendToApi(chatMessages: ChatMessage[]) {
                 }
             }
         }
+
+        // Clean up empty trailing assistant message
+        const last = messages.value[messages.value.length - 1];
+        if (last?.role === 'assistant' && !last.content) {
+            messages.value.pop();
+            messages.value = [...messages.value];
+        }
     } catch (err) {
         error.value = err instanceof Error ? err.message : 'An error occurred';
     } finally {
         isStreaming.value = false;
+        toolActivity.value = null;
     }
 }
 
@@ -211,34 +233,56 @@ function hasContextBlock(content: string): boolean {
                 class="flex-1 overflow-y-auto px-1"
             >
                 <div class="space-y-3 py-4">
-                    <div
-                        v-for="(msg, index) in messages"
-                        :key="index"
-                        class="flex"
-                        :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
-                    >
-                        <div
-                            class="max-w-[85%] rounded-lg px-3 py-2 text-sm"
-                            :class="
-                                msg.role === 'user'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-muted text-foreground'
-                            "
-                        >
-                            <div class="whitespace-pre-wrap">{{ msg.content }}</div>
+                    <template v-for="(msg, index) in messages" :key="index">
+                        <!-- Tool result message -->
+                        <div v-if="msg.role === 'tool'" class="flex justify-start">
+                            <div class="max-w-[85%] rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                                <div class="mb-1 flex items-center gap-1.5 font-medium text-muted-foreground">
+                                    <Database class="size-3" />
+                                    {{ msg.toolName === 'sql_query' ? 'Query Result' : msg.toolName }}
+                                </div>
+                                <pre class="max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-foreground">{{ msg.content }}</pre>
+                            </div>
+                        </div>
 
-                            <Button
-                                v-if="msg.role === 'assistant' && hasContextBlock(msg.content) && !isStreaming"
-                                size="sm"
-                                class="mt-2"
-                                @click="applyContext(msg.content)"
+                        <!-- User / Assistant message -->
+                        <div
+                            v-else
+                            class="flex"
+                            :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
+                        >
+                            <div
+                                class="max-w-[85%] rounded-lg px-3 py-2 text-sm"
+                                :class="
+                                    msg.role === 'user'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-foreground'
+                                "
                             >
-                                Apply suggestion
-                            </Button>
+                                <div class="whitespace-pre-wrap">{{ msg.content }}</div>
+
+                                <Button
+                                    v-if="msg.role === 'assistant' && hasContextBlock(msg.content) && !isStreaming"
+                                    size="sm"
+                                    class="mt-2"
+                                    @click="applyContext(msg.content)"
+                                >
+                                    Apply suggestion
+                                </Button>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Tool activity indicator -->
+                    <div v-if="toolActivity" class="flex justify-start">
+                        <div class="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                            <Loader2 class="size-3 animate-spin" />
+                            {{ toolActivity }}
                         </div>
                     </div>
 
-                    <div v-if="isStreaming && messages[messages.length - 1]?.content === ''" class="flex justify-start">
+                    <!-- Thinking indicator -->
+                    <div v-if="isStreaming && !toolActivity && messages[messages.length - 1]?.content === ''" class="flex justify-start">
                         <div class="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
                             <Loader2 class="size-3.5 animate-spin" />
                             Thinking...

@@ -16,20 +16,24 @@ import { type BreadcrumbItem } from '@/types';
 
 interface AgentTool {
     id: number;
-    slug: string;
     name: string;
     pivot?: { configuration: Record<string, unknown> | null };
 }
 
+interface AgentDataSource {
+    id: number;
+    name: string;
+    type: string;
+}
+
 interface Agent {
     id: number;
-    slug: string;
     name: string;
     description: string;
     icon: string;
-    supported_data_source_types: string[];
     is_active: boolean;
     tools: AgentTool[];
+    data_sources: AgentDataSource[];
 }
 
 defineProps<{
@@ -39,13 +43,6 @@ defineProps<{
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Agents', href: '/agents' },
 ];
-
-const dataSourceTypeLabels: Record<string, string> = {
-    file_upload: 'file upload',
-    database: 'database',
-    google_drive: 'google drive',
-    s3: 's3',
-};
 
 function deleteAgent(agent: Agent) {
     if (confirm(`Are you sure you want to delete "${agent.name}"?`)) {
@@ -117,7 +114,7 @@ function deleteAgent(agent: Agent) {
                                     </Link>
                                 </CardTitle>
                                 <CardDescription>
-                                    {{ agent.slug }}
+                                    {{ agent.description }}
                                 </CardDescription>
                             </div>
                         </div>

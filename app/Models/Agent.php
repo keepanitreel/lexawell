@@ -16,7 +16,6 @@ class Agent extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'slug',
         'name',
         'description',
         'system_prompt',
@@ -25,7 +24,6 @@ class Agent extends Model
         'prompt_constraints',
         'prompt_output_format',
         'icon',
-        'supported_data_source_types',
         'is_active',
     ];
 
@@ -35,9 +33,19 @@ class Agent extends Model
     protected function casts(): array
     {
         return [
-            'supported_data_source_types' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return BelongsToMany<DataSource, $this>
+     */
+    public function dataSources(): BelongsToMany
+    {
+        return $this->belongsToMany(DataSource::class, 'agent_data_source')
+            ->withPivot('priority')
+            ->withTimestamps()
+            ->orderByPivot('priority');
     }
 
     /**

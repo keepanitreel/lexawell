@@ -14,7 +14,6 @@ type Agent = {
     id: number;
     name: string;
     icon: string;
-    slug: string;
 };
 
 const props = defineProps<{
