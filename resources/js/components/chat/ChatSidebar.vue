@@ -1,9 +1,25 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
+import { MoreHorizontal, Trash2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { show as conversationsShow } from '@/routes/conversations';
+import { show as conversationsShow, destroy as conversationsDestroy } from '@/routes/conversations';
 
 type Conversation = {
     id: number;
@@ -77,6 +93,25 @@ function formatTime(dateString: string): string {
 
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
+
+const conversationToDelete = ref<Conversation | null>(null);
+const showDeleteDialog = ref(false);
+
+function confirmDelete(conversation: Conversation) {
+    conversationToDelete.value = conversation;
+    showDeleteDialog.value = true;
+}
+
+function deleteConversation() {
+    if (!conversationToDelete.value) return;
+
+    router.delete(conversationsDestroy.url(conversationToDelete.value.id), {
+        onFinish: () => {
+            showDeleteDialog.value = false;
+            conversationToDelete.value = null;
+        },
+    });
+}
 </script>
 
 <template>
@@ -105,9 +140,30 @@ function formatTime(dateString: string): string {
                             <span class="min-w-0 flex-1 truncate text-sm font-medium">
                                 {{ conversation.title || 'New conversation' }}
                             </span>
-                            <span class="shrink-0 text-xs text-muted-foreground">
-                                {{ formatTime(conversation.updated_at) }}
-                            </span>
+                            <div class="flex items-center gap-1">
+                                <span class="shrink-0 text-xs text-muted-foreground group-hover:hidden">
+                                    {{ formatTime(conversation.updated_at) }}
+                                </span>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger as-child>
+                                        <button
+                                            class="hidden size-6 items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-foreground group-hover:flex"
+                                            @click.prevent
+                                        >
+                                            <MoreHorizontal class="size-3.5" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" class="w-40">
+                                        <DropdownMenuItem
+                                            class="text-destructive focus:text-destructive"
+                                            @click.prevent="confirmDelete(conversation)"
+                                        >
+                                            <Trash2 class="mr-2 size-3.5" />
+                                            Delete
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <Badge variant="secondary" class="h-4 px-1.5 text-[10px] font-normal opacity-70">
@@ -118,5 +174,20 @@ function formatTime(dateString: string): string {
                 </div>
             </div>
         </div>
+
+        <Dialog v-model:open="showDeleteDialog">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Delete conversation?</DialogTitle>
+                    <DialogDescription>
+                        This will permanently delete "{{ conversationToDelete?.title || 'this conversation' }}" and all its messages.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="outline" @click="showDeleteDialog = false">Cancel</Button>
+                    <Button variant="destructive" @click="deleteConversation">Delete</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
