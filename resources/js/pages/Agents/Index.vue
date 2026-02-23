@@ -128,12 +128,12 @@ function deleteAgent(agent: Agent) {
                         </p>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <Badge
-                                v-for="type in agent.supported_data_source_types"
-                                :key="type"
+                                v-for="ds in agent.data_sources"
+                                :key="ds.id"
                                 variant="secondary"
                                 class="text-xs"
                             >
-                                {{ dataSourceTypeLabels[type] || type }}
+                                {{ ds.name }}
                             </Badge>
                         </div>
                         <div class="mt-3 flex items-center justify-between">

@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { store as conversationsStore } from '@/actions/App/Http/Controllers/ConversationController';
-import { Badge } from '@/components/ui/badge';
 
 type Agent = {
     id: number;
     name: string;
     icon: string;
     description: string;
-    supported_data_source_types?: string[] | null;
 };
 
 defineProps<{
@@ -48,16 +46,6 @@ function selectAgent(agent: Agent) {
                     </h3>
                 </div>
                 <p class="text-sm text-muted-foreground">{{ agent.description }}</p>
-                <div v-if="agent.supported_data_source_types?.length" class="flex flex-wrap gap-1.5">
-                    <Badge
-                        v-for="type in agent.supported_data_source_types"
-                        :key="type"
-                        variant="secondary"
-                        class="text-xs"
-                    >
-                        {{ type.replace('_', ' ') }}
-                    </Badge>
-                </div>
             </button>
         </div>
     </div>

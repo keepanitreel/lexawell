@@ -19,7 +19,6 @@ const props = defineProps<{
         name: string;
         icon: string;
         description: string;
-        supported_data_source_types?: string[] | null;
     }>;
 }>();
 

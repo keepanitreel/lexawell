@@ -47,7 +47,6 @@ test('user can create an agent with structured prompt fields', function () {
             'name' => 'Document Analyst',
             'description' => 'Analyzes uploaded documents.',
             'icon' => 'FileSearch',
-            'supported_data_source_types' => ['file_upload', 'google_drive'],
             'is_active' => true,
             'prompt_persona' => 'a helpful document analyst',
             'prompt_instructions' => 'Search through documents to find answers.',
@@ -63,8 +62,7 @@ test('user can create an agent with structured prompt fields', function () {
         ->and($agent->name)->toBe('Document Analyst')
         ->and($agent->team_id)->toBe($team->id)
         ->and($agent->prompt_persona)->toBe('a helpful document analyst')
-        ->and($agent->prompt_instructions)->toBe('Search through documents to find answers.')
-        ->and($agent->supported_data_source_types)->toBe(['file_upload', 'google_drive']);
+        ->and($agent->prompt_instructions)->toBe('Search through documents to find answers.');
 });
 
 test('user can create an agent with raw system prompt', function () {
@@ -76,7 +74,6 @@ test('user can create an agent with raw system prompt', function () {
             'name' => 'Custom Agent',
             'description' => 'A custom agent.',
             'icon' => 'Bot',
-            'supported_data_source_types' => ['database'],
             'system_prompt' => 'You are a database expert. Only answer SQL-related questions.',
         ]);
 
@@ -120,7 +117,6 @@ test('user can update an agent', function () {
             'name' => 'New Name',
             'description' => 'Updated description.',
             'icon' => 'Brain',
-            'supported_data_source_types' => ['database'],
             'is_active' => false,
             'prompt_persona' => 'a database expert',
         ]);
@@ -176,7 +172,6 @@ test('member role cannot update agents', function () {
             'name' => 'Hacked',
             'description' => 'Hacked.',
             'icon' => 'Bot',
-            'supported_data_source_types' => ['file_upload'],
         ]);
 
     $response->assertForbidden();
@@ -201,7 +196,7 @@ test('validation rejects missing required fields', function () {
         ->withSession(['current_team_id' => $team->id])
         ->post(route('agents.store'), []);
 
-    $response->assertSessionHasErrors(['name', 'description', 'icon', 'supported_data_source_types']);
+    $response->assertSessionHasErrors(['name', 'description', 'icon']);
 });
 
 test('tools are synced with configuration on create', function () {
@@ -215,7 +210,6 @@ test('tools are synced with configuration on create', function () {
             'name' => 'Tool Agent',
             'description' => 'An agent with tools.',
             'icon' => 'Bot',
-            'supported_data_source_types' => ['file_upload'],
             'tools' => [
                 ['tool_id' => $tool->id, 'configuration' => ['max_results' => '10']],
             ],
@@ -244,7 +238,6 @@ test('tools are synced on update', function () {
             'name' => $agent->name,
             'description' => $agent->description,
             'icon' => $agent->icon,
-            'supported_data_source_types' => $agent->supported_data_source_types,
             'tools' => [
                 ['tool_id' => $tool2->id, 'configuration' => null],
             ],

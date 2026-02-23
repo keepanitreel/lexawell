@@ -249,10 +249,10 @@ class ChatOrchestrator
         $agent = $conversation->agent;
         $prompt = $agent->assembleSystemPrompt();
 
-        $dataSources = DataSource::withoutGlobalScopes()
-            ->where('team_id', $conversation->team_id)
-            ->where('status', 'ready')
-            ->get(['id', 'name', 'type', 'description', 'ai_context', 'schema_cache']);
+        $dataSources = $agent->dataSources()
+            ->withoutGlobalScopes()
+            ->where('data_sources.status', 'ready')
+            ->get(['data_sources.id', 'data_sources.name', 'data_sources.type', 'data_sources.description', 'data_sources.ai_context', 'data_sources.schema_cache']);
 
         if ($dataSources->isNotEmpty()) {
             $catalog = $dataSources->map(fn ($ds) => "- [{$ds->type}] {$ds->name} (ID: {$ds->id}): {$ds->description}")->join("\n");
@@ -443,14 +443,22 @@ class ChatOrchestrator
     private function resolveDataSourceForTool(Conversation $conversation, array $arguments): ?DataSource
     {
         $dataSourceId = $arguments['data_source_id'] ?? null;
+        $agent = $conversation->agent;
 
-        if ($dataSourceId) {
-            return DataSource::withoutGlobalScopes()
-                ->where('team_id', $conversation->team_id)
+        if ($dataSourceId && $agent) {
+            return $agent->dataSources()
+                ->withoutGlobalScopes()
                 ->find($dataSourceId);
         }
 
-        // Default to first ready data source for the team
+        if ($agent) {
+            return $agent->dataSources()
+                ->withoutGlobalScopes()
+                ->where('data_sources.status', 'ready')
+                ->first();
+        }
+
+        // Fallback to team-level data sources if no agent
         return DataSource::withoutGlobalScopes()
             ->where('team_id', $conversation->team_id)
             ->where('status', 'ready')

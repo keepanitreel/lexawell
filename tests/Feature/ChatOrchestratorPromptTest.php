@@ -22,7 +22,7 @@ test('system prompt includes schema cache for database data sources', function (
         'agent_id' => $agent->id,
     ]);
 
-    DataSource::factory()->create([
+    $dataSource = DataSource::factory()->create([
         'team_id' => $team->id,
         'type' => 'database',
         'name' => 'Test DB',
@@ -39,6 +39,8 @@ test('system prompt includes schema cache for database data sources', function (
             ],
         ],
     ]);
+
+    $agent->dataSources()->attach($dataSource->id);
 
     $orchestrator = app(ChatOrchestrator::class);
     $method = new ReflectionMethod($orchestrator, 'buildSystemPrompt');
@@ -67,13 +69,15 @@ test('system prompt includes ai_context for database data sources', function () 
         'agent_id' => $agent->id,
     ]);
 
-    DataSource::factory()->create([
+    $dataSource = DataSource::factory()->create([
         'team_id' => $team->id,
         'type' => 'database',
         'name' => 'Vinchex DB',
         'status' => 'ready',
         'ai_context' => 'The vins table stores vehicle identification numbers. created_at is when the record was added.',
     ]);
+
+    $agent->dataSources()->attach($dataSource->id);
 
     $orchestrator = app(ChatOrchestrator::class);
     $method = new ReflectionMethod($orchestrator, 'buildSystemPrompt');
@@ -99,12 +103,14 @@ test('system prompt does not include schema for non-database data sources', func
         'agent_id' => $agent->id,
     ]);
 
-    DataSource::factory()->create([
+    $dataSource = DataSource::factory()->create([
         'team_id' => $team->id,
         'type' => 'file_upload',
         'name' => 'My Docs',
         'status' => 'ready',
     ]);
+
+    $agent->dataSources()->attach($dataSource->id);
 
     $orchestrator = app(ChatOrchestrator::class);
     $method = new ReflectionMethod($orchestrator, 'buildSystemPrompt');

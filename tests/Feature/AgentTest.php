@@ -27,12 +27,22 @@ test('agents are seeded with correct tools', function () {
     expect($researchAssistantTools)->toBe(['document_search', 'file_reader', 'sql_query', 'summarizer']);
 });
 
-test('agent has correct supported data source types', function () {
-    $documentAnalyst = Agent::where('name', 'Document Analyst')->first();
-    $databaseExplorer = Agent::where('name', 'Database Explorer')->first();
+test('agents can have data sources linked via pivot', function () {
+    $agent = Agent::where('name', 'Document Analyst')->first();
 
-    expect($documentAnalyst->supported_data_source_types)->toBe(['file_upload', 'google_drive', 's3'])
-        ->and($databaseExplorer->supported_data_source_types)->toBe(['database']);
+    expect($agent->dataSources)->toBeEmpty();
+
+    $team = $agent->team ?? \App\Models\Team::factory()->create();
+    $dataSource = \App\Models\DataSource::factory()->create([
+        'team_id' => $team->id,
+        'status' => 'ready',
+    ]);
+
+    $agent->dataSources()->attach($dataSource->id, ['priority' => 1]);
+    $agent->refresh();
+
+    expect($agent->dataSources)->toHaveCount(1)
+        ->and($agent->dataSources->first()->pivot->priority)->toBe(1);
 });
 
 test('agents have required attributes', function () {
