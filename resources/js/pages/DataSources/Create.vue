@@ -85,7 +85,9 @@ const canProceedToStep2 = computed(() => {
     return selectedType.value !== '' && selectedType.value !== 'google_drive';
 });
 
-const canProceedToStep3 = computed(() => {
+const canSubmit = computed(() => {
+    if (!name.value.trim()) return false;
+
     if (selectedType.value === 'file_upload') {
         return files.value.length > 0;
     }
@@ -96,8 +98,6 @@ const canProceedToStep3 = computed(() => {
 
     return false;
 });
-
-const canSubmit = computed(() => name.value.trim().length > 0);
 
 // Watch driver changes to update default port
 watch(dbDriver, (newDriver) => {
@@ -237,7 +237,7 @@ function submit() {
                 <!-- Step indicator -->
                 <div class="mb-8 flex items-center justify-center gap-2">
                     <div
-                        v-for="s in 3"
+                        v-for="s in 2"
                         :key="s"
                         class="flex items-center gap-2"
                     >
@@ -252,7 +252,7 @@ function submit() {
                             {{ s }}
                         </div>
                         <div
-                            v-if="s < 3"
+                            v-if="s < 2"
                             class="h-px w-12 transition-colors"
                             :class="
                                 s < step ? 'bg-primary' : 'bg-border'
@@ -312,14 +312,61 @@ function submit() {
                     </div>
                 </div>
 
-                <!-- Step 2: Configure -->
+                <!-- Step 2: Name, describe, and configure -->
                 <div v-if="step === 2">
+                    <h2 class="mb-1 text-xl font-semibold">
+                        Configure your data source
+                    </h2>
+                    <p class="text-muted-foreground mb-6 text-sm">
+                        Name your data source and set up the connection.
+                    </p>
+
+                    <!-- Name and Description -->
+                    <div class="space-y-4">
+                        <div>
+                            <Label for="name">Name</Label>
+                            <Input
+                                id="name"
+                                v-model="name"
+                                placeholder="e.g. Product Documentation"
+                                class="mt-1.5"
+                            />
+                            <p
+                                v-if="errors.name"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.name }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <Label for="description">
+                                Description
+                                <span class="text-muted-foreground">(optional)</span>
+                            </Label>
+                            <Input
+                                id="description"
+                                v-model="description"
+                                placeholder="Brief description of what this data source contains"
+                                class="mt-1.5"
+                            />
+                            <p
+                                v-if="errors.description"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.description }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <hr class="my-6 border-border" />
+
                     <!-- File Upload -->
                     <template v-if="selectedType === 'file_upload'">
-                        <h2 class="mb-1 text-xl font-semibold">
+                        <h3 class="mb-1 text-base font-medium">
                             Upload files
-                        </h2>
-                        <p class="text-muted-foreground mb-6 text-sm">
+                        </h3>
+                        <p class="text-muted-foreground mb-4 text-sm">
                             Drag and drop files or click to browse. Supported:
                             PDF, CSV, TXT, MD, DOC, DOCX, JSON, XLSX (max 50MB
                             each).
@@ -382,10 +429,10 @@ function submit() {
 
                     <!-- Database -->
                     <template v-else-if="selectedType === 'database'">
-                        <h2 class="mb-1 text-xl font-semibold">
-                            Configure database connection
-                        </h2>
-                        <p class="text-muted-foreground mb-6 text-sm">
+                        <h3 class="mb-1 text-base font-medium">
+                            Database connection
+                        </h3>
+                        <p class="text-muted-foreground mb-4 text-sm">
                             Provide your database credentials. The connection will be read-only to keep your data safe.
                         </p>
 
@@ -475,10 +522,10 @@ function submit() {
 
                     <!-- S3 -->
                     <template v-else-if="selectedType === 's3'">
-                        <h2 class="mb-1 text-xl font-semibold">
-                            Configure S3 connection
-                        </h2>
-                        <p class="text-muted-foreground mb-6 text-sm">
+                        <h3 class="mb-1 text-base font-medium">
+                            S3 connection
+                        </h3>
+                        <p class="text-muted-foreground mb-4 text-sm">
                             Provide your S3 bucket credentials. We will index the files in your bucket for search.
                         </p>
 
@@ -559,9 +606,9 @@ function submit() {
 
                     <!-- Google Drive (placeholder) -->
                     <template v-else-if="selectedType === 'google_drive'">
-                        <h2 class="mb-1 text-xl font-semibold">
-                            Connect Google Drive
-                        </h2>
+                        <h3 class="mb-1 text-base font-medium">
+                            Google Drive
+                        </h3>
 
                         <Card class="mt-6">
                             <CardContent class="flex flex-col items-center gap-4 p-8 text-center">
@@ -575,67 +622,10 @@ function submit() {
                         </Card>
                     </template>
 
-                    <div class="mt-6 flex justify-between">
-                        <Button variant="outline" @click="step = 1">
-                            <ArrowLeft class="mr-2 size-4" />
-                            Back
-                        </Button>
-                        <Button
-                            :disabled="!canProceedToStep3"
-                            @click="step = 3"
-                        >
-                            Next
-                            <ArrowRight class="ml-2 size-4" />
-                        </Button>
-                    </div>
-                </div>
-
-                <!-- Step 3: Name and describe -->
-                <div v-if="step === 3">
-                    <h2 class="mb-1 text-xl font-semibold">
-                        Name your data source
-                    </h2>
-                    <p class="text-muted-foreground mb-6 text-sm">
-                        Give it a name so you can easily find it later.
-                    </p>
-
-                    <div class="space-y-4">
+                    <!-- AI Context (database/s3 only) -->
+                    <div v-if="selectedType === 'database' || selectedType === 's3'" class="mt-6">
+                        <hr class="mb-6 border-border" />
                         <div>
-                            <Label for="name">Name</Label>
-                            <Input
-                                id="name"
-                                v-model="name"
-                                placeholder="e.g. Product Documentation"
-                                class="mt-1.5"
-                            />
-                            <p
-                                v-if="errors.name"
-                                class="mt-1 text-sm text-destructive"
-                            >
-                                {{ errors.name }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <Label for="description">
-                                Description
-                                <span class="text-muted-foreground">(optional)</span>
-                            </Label>
-                            <Input
-                                id="description"
-                                v-model="description"
-                                placeholder="Brief description of what this data source contains"
-                                class="mt-1.5"
-                            />
-                            <p
-                                v-if="errors.description"
-                                class="mt-1 text-sm text-destructive"
-                            >
-                                {{ errors.description }}
-                            </p>
-                        </div>
-
-                        <div v-if="selectedType === 'database' || selectedType === 's3'">
                             <Label for="ai-context">
                                 Help the AI understand your data
                                 <span class="text-muted-foreground">(optional)</span>
@@ -660,7 +650,7 @@ function submit() {
                     </div>
 
                     <div class="mt-6 flex justify-between">
-                        <Button variant="outline" @click="step = 2">
+                        <Button variant="outline" @click="step = 1">
                             <ArrowLeft class="mr-2 size-4" />
                             Back
                         </Button>
