@@ -35,6 +35,7 @@ test('user can view create page', function () {
     $response->assertInertia(fn ($page) => $page
         ->component('Agents/Create')
         ->has('availableTools')
+        ->has('availableDataSources')
     );
 });
 
@@ -100,6 +101,7 @@ test('user can view edit page', function () {
         ->component('Agents/Edit')
         ->has('agent')
         ->has('availableTools')
+        ->has('availableDataSources')
     );
 });
 
@@ -249,6 +251,63 @@ test('tools are synced on update', function () {
 
     expect($agent->tools)->toHaveCount(1);
     expect($agent->tools->first()->id)->toBe($tool2->id);
+});
+
+test('data sources are synced with priority on create', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = \App\Models\DataSource::factory()->create([
+        'team_id' => $team->id,
+        'status' => 'ready',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->post(route('agents.store'), [
+            'name' => 'DS Agent',
+            'description' => 'An agent with data sources.',
+            'icon' => 'Bot',
+            'data_sources' => [
+                ['data_source_id' => $dataSource->id, 'priority' => 5],
+            ],
+        ]);
+
+    $response->assertRedirect();
+
+    $agent = Agent::first();
+
+    expect($agent->dataSources)->toHaveCount(1)
+        ->and($agent->dataSources->first()->id)->toBe($dataSource->id)
+        ->and($agent->dataSources->first()->pivot->priority)->toBe(5);
+});
+
+test('data sources are synced on update', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $agent = Agent::factory()->create(['team_id' => $team->id]);
+    $ds1 = \App\Models\DataSource::factory()->create(['team_id' => $team->id, 'status' => 'ready']);
+    $ds2 = \App\Models\DataSource::factory()->create(['team_id' => $team->id, 'status' => 'ready']);
+
+    $agent->dataSources()->attach($ds1->id, ['priority' => 0]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('agents.update', $agent), [
+            'name' => $agent->name,
+            'description' => $agent->description,
+            'icon' => $agent->icon,
+            'data_sources' => [
+                ['data_source_id' => $ds2->id, 'priority' => 10],
+            ],
+        ]);
+
+    $response->assertRedirect();
+
+    $agent->refresh();
+
+    expect($agent->dataSources)->toHaveCount(1)
+        ->and($agent->dataSources->first()->id)->toBe($ds2->id)
+        ->and($agent->dataSources->first()->pivot->priority)->toBe(10);
 });
 
 test('assembleSystemPrompt returns raw prompt when set', function () {
