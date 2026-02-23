@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { PanelRightOpen } from 'lucide-vue-next';
 import { ref } from 'vue';
 import ChatInput from '@/components/chat/ChatInput.vue';
@@ -9,7 +9,6 @@ import ContextPanel from '@/components/chat/ContextPanel.vue';
 import { Button } from '@/components/ui/button';
 import { useChat } from '@/composables/useChat';
 import ChatLayout from '@/layouts/ChatLayout.vue';
-import { index as conversationsIndex } from '@/routes/conversations';
 
 const props = defineProps<{
     conversation: {
@@ -45,14 +44,10 @@ const props = defineProps<{
 
 const chatLayout = ref<InstanceType<typeof ChatLayout> | null>(null);
 
-const { messages, isStreaming, currentToolCall, error, sendMessage } = useChat(
+const { messages, isStreaming, currentToolCall, error, title, sendMessage } = useChat(
     props.conversation.id,
     props.conversation.messages,
 );
-
-function handleNewConversation() {
-    router.visit(conversationsIndex.url());
-}
 
 function handleSend(content: string) {
     sendMessage(content);
@@ -60,14 +55,13 @@ function handleSend(content: string) {
 </script>
 
 <template>
-    <Head :title="conversation.title ?? 'Conversation'" />
+    <Head :title="title ?? conversation.title ?? 'Conversation'" />
 
     <ChatLayout ref="chatLayout">
         <template #sidebar>
             <ChatSidebar
                 :conversations="conversations"
                 :active-conversation-id="conversation.id"
-                @new-conversation="handleNewConversation"
             />
         </template>
 
@@ -77,7 +71,7 @@ function handleSend(content: string) {
                 <div class="flex items-center gap-2">
                     <span class="text-lg">{{ conversation.agent?.icon ?? '🤖' }}</span>
                     <div>
-                        <h1 class="text-sm font-medium text-foreground">{{ conversation.title }}</h1>
+                        <h1 class="text-sm font-medium text-foreground">{{ title ?? conversation.title ?? 'New conversation' }}</h1>
                         <p class="text-xs text-muted-foreground">{{ conversation.agent?.name ?? 'Assistant' }}</p>
                     </div>
                 </div>
