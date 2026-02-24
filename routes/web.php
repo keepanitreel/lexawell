@@ -4,6 +4,7 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DataSourceContextController;
 use App\Http\Controllers\DataSourceController;
+use App\Http\Controllers\DataSourceTableController;
 use App\Http\Controllers\TaskGroupController;
 use App\Http\Controllers\TestConnectionController;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('agents', AgentController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+
+    Route::post('data-sources/{data_source}/tables/refresh', DataSourceTableController::class)
+        ->name('data-sources.tables.refresh');
 
     Route::resource('data-sources', DataSourceController::class)
         ->only(['index', 'show', 'create', 'store', 'edit', 'update', 'destroy']);

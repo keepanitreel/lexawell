@@ -8,7 +8,6 @@ import {
     Plus,
     Trash2,
 } from 'lucide-vue-next';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -25,8 +24,6 @@ interface DataSource {
     name: string;
     description: string | null;
     type: string;
-    status: string;
-    documents_count: number;
     created_at: string;
 }
 
@@ -50,21 +47,6 @@ const typeLabels: Record<string, string> = {
     database: 'Database',
     google_drive: 'Google Drive',
     s3: 'S3 Storage',
-};
-
-const statusVariant = (
-    status: string,
-): 'default' | 'secondary' | 'destructive' | 'outline' => {
-    switch (status) {
-        case 'ready':
-            return 'default';
-        case 'indexing':
-            return 'secondary';
-        case 'failed':
-            return 'destructive';
-        default:
-            return 'outline';
-    }
 };
 
 function deleteDataSource(id: number) {
@@ -133,7 +115,7 @@ function deleteDataSource(id: number) {
                             <div>
                                 <CardTitle class="text-base">
                                     <Link
-                                        :href="`/data-sources/${source.id}`"
+                                        :href="`/data-sources/${source.id}/edit`"
                                         class="hover:underline"
                                     >
                                         {{ source.name }}
@@ -144,9 +126,6 @@ function deleteDataSource(id: number) {
                                 </CardDescription>
                             </div>
                         </div>
-                        <Badge :variant="statusVariant(source.status)">
-                            {{ source.status }}
-                        </Badge>
                     </CardHeader>
                     <CardContent>
                         <p
@@ -155,18 +134,12 @@ function deleteDataSource(id: number) {
                         >
                             {{ source.description }}
                         </p>
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground text-xs">
-                                {{ source.documents_count }}
-                                {{ source.documents_count === 1 ? 'document' : 'documents' }}
-                            </span>
-                            <button
-                                class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                                @click="deleteDataSource(source.id)"
-                            >
-                                <Trash2 class="size-4" />
-                            </button>
-                        </div>
+                        <button
+                            class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                            @click="deleteDataSource(source.id)"
+                        >
+                            <Trash2 class="size-4" />
+                        </button>
                     </CardContent>
                 </Card>
             </div>

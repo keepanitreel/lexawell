@@ -29,6 +29,7 @@ class DataSource extends Model
         'schema_cache',
         'schema_cached_at',
         'error_message',
+        'allowed_tables',
     ];
 
     /**
@@ -40,6 +41,7 @@ class DataSource extends Model
             'configuration' => 'encrypted:array',
             'schema_cache' => 'array',
             'schema_cached_at' => 'datetime',
+            'allowed_tables' => 'array',
         ];
     }
 

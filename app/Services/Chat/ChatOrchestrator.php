@@ -13,6 +13,8 @@ use App\Services\Billing\PlanLimitService;
 use App\Services\LlmProviders\LlmProviderFactory;
 use App\Services\LlmProviders\LlmResponse;
 use App\Services\LlmProviders\LlmStreamChunk;
+use App\Services\Memory\AgentMemoryService;
+use App\Services\Tools\SaveMemoryTool;
 use App\Services\Tools\ToolRegistry;
 use Generator;
 
@@ -23,6 +25,7 @@ class ChatOrchestrator
     public function __construct(
         private ToolRegistry $toolRegistry,
         private PlanLimitService $planLimitService,
+        private AgentMemoryService $memoryService,
     ) {}
 
     public function handleMessage(Conversation $conversation, string $userMessage): Message
@@ -38,7 +41,7 @@ class ChatOrchestrator
         $agent = $conversation->agent;
         $provider = $this->resolveProvider($conversation);
         $tools = $this->getToolSchemas($agent);
-        $systemPrompt = $this->buildSystemPrompt($conversation);
+        $systemPrompt = $this->buildSystemPrompt($conversation, $userMessage);
 
         $iterations = 0;
 
@@ -92,7 +95,7 @@ class ChatOrchestrator
         $agent = $conversation->agent;
         $provider = $this->resolveProvider($conversation);
         $tools = $this->getToolSchemas($agent);
-        $systemPrompt = $this->buildSystemPrompt($conversation);
+        $systemPrompt = $this->buildSystemPrompt($conversation, $userMessage);
 
         $iterations = 0;
 
@@ -244,7 +247,7 @@ class ChatOrchestrator
         ])->all();
     }
 
-    private function buildSystemPrompt(Conversation $conversation): string
+    private function buildSystemPrompt(Conversation $conversation, ?string $userMessage = null): string
     {
         $agent = $conversation->agent;
         $prompt = $agent->assembleSystemPrompt();
@@ -258,12 +261,43 @@ class ChatOrchestrator
             $catalog = $dataSources->map(fn ($ds) => "- [{$ds->type}] {$ds->name} (ID: {$ds->id}): {$ds->description}")->join("\n");
             $prompt .= "\n\nAvailable data sources:\n{$catalog}";
 
+            if ($dataSources->count() > 1) {
+                $prompt .= "\n\nIMPORTANT: Each data source is a separate database connection. You cannot JOIN or query across data sources in a single SQL statement. To compare data between sources, run separate queries on each (using the correct data_source_id) and then compare the results in your reasoning.";
+            }
+
             foreach ($dataSources as $ds) {
                 $schemaSection = $this->formatSchemaForPrompt($ds);
                 if ($schemaSection) {
                     $prompt .= "\n\n{$schemaSection}";
                 }
             }
+        }
+
+        // Recall relevant memories
+        if ($userMessage) {
+            try {
+                $memories = $this->memoryService->recall(
+                    $conversation->team_id,
+                    $agent->id,
+                    $userMessage,
+                );
+                $memorySection = $this->memoryService->formatForPrompt($memories);
+                if ($memorySection) {
+                    $prompt .= "\n\n{$memorySection}";
+                }
+            } catch (\Throwable) {
+                // Memory recall is non-critical
+            }
+        }
+
+        // Add memory instruction if agent has the save_memory tool
+        $hasMemoryTool = $agent->tools()
+            ->withoutGlobalScopes()
+            ->where('slug', 'save_memory')
+            ->exists();
+
+        if ($hasMemoryTool) {
+            $prompt .= "\n\n## Memory\nWhen you discover important facts, statistics, user preferences, or insights about the data, use the save_memory tool to remember them for future conversations. Save specific, factual observations — not conversation details or questions asked.";
         }
 
         return $prompt;
@@ -409,6 +443,15 @@ class ChatOrchestrator
         $arguments = $toolCall['arguments'] ?? [];
         if (is_string($arguments)) {
             $arguments = json_decode($arguments, true) ?? [];
+        }
+
+        // Contextualize SaveMemoryTool with team/agent/conversation
+        if ($tool instanceof SaveMemoryTool) {
+            $tool = $tool->withContext(
+                $conversation->team_id,
+                $conversation->agent_id,
+                $conversation->id,
+            );
         }
 
         $dataSource = $this->resolveDataSourceForTool($conversation, $arguments);

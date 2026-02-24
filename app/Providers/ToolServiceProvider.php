@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Services\Memory\AgentMemoryService;
 use App\Services\Tools\DocumentSearchTool;
 use App\Services\Tools\FileReaderTool;
+use App\Services\Tools\SaveMemoryTool;
 use App\Services\Tools\SqlQueryTool;
 use App\Services\Tools\SummarizerTool;
 use App\Services\Tools\ToolRegistry;
@@ -23,6 +25,7 @@ class ToolServiceProvider extends ServiceProvider
             $registry->register(new SqlQueryTool);
             $registry->register(new FileReaderTool);
             $registry->register(new SummarizerTool);
+            $registry->register(new SaveMemoryTool(app(AgentMemoryService::class)));
 
             return $registry;
         });

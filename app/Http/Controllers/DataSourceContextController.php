@@ -10,13 +10,14 @@ use App\Services\LlmProviders\LlmProviderFactory;
 use App\Services\LlmProviders\LlmStreamChunk;
 use App\Services\Tools\SqlQueryTool;
 use App\Services\Tools\ToolResult;
+use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataSourceContextController extends Controller
 {
     private const MAX_TOOL_ITERATIONS = 5;
 
-    public function __invoke(GenerateContextRequest $request): StreamedResponse
+    public function __invoke(GenerateContextRequest $request): StreamedResponse|JsonResponse
     {
         $team = $request->user()->currentTeam();
 
@@ -26,7 +27,9 @@ class DataSourceContextController extends Controller
             ->first();
 
         if (! $credential) {
-            abort(422, 'No default API credential configured. Please add one in Settings.');
+            return response()->json([
+                'message' => 'No default API credential configured. Please add one in Settings.',
+            ], 422);
         }
 
         $schemaInfo = $this->resolveSchemaInfo($request);
@@ -108,7 +111,17 @@ class DataSourceContextController extends Controller
         if ($request->validated('data_source_id')) {
             $dataSource = DataSource::find($request->validated('data_source_id'));
             if ($dataSource && ! empty($dataSource->schema_cache['tables'])) {
-                return $this->formatSchema($dataSource->schema_cache);
+                $schema = $dataSource->schema_cache;
+
+                // Filter to only allowed tables
+                if (! empty($dataSource->allowed_tables)) {
+                    $schema['tables'] = array_intersect_key(
+                        $schema['tables'],
+                        array_flip($dataSource->allowed_tables),
+                    );
+                }
+
+                return $this->formatSchema($schema);
             }
 
             return null;

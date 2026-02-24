@@ -4,8 +4,10 @@ namespace Database\Seeders;
 
 use App\Models\Agent;
 use App\Models\Tool;
+use App\Services\Memory\AgentMemoryService;
 use App\Services\Tools\DocumentSearchTool;
 use App\Services\Tools\FileReaderTool;
+use App\Services\Tools\SaveMemoryTool;
 use App\Services\Tools\SqlQueryTool;
 use App\Services\Tools\SummarizerTool;
 use Illuminate\Database\Seeder;
@@ -29,6 +31,7 @@ class AgentToolSeeder extends Seeder
             new SqlQueryTool,
             new FileReaderTool,
             new SummarizerTool,
+            new SaveMemoryTool(app(AgentMemoryService::class)),
         ];
 
         foreach ($tools as $tool) {
@@ -94,9 +97,9 @@ PROMPT,
     private function linkAgentsToTools(): void
     {
         $agentTools = [
-            'Document Analyst' => ['document_search', 'file_reader', 'summarizer'],
-            'Database Explorer' => ['sql_query', 'summarizer'],
-            'Research Assistant' => ['document_search', 'sql_query', 'file_reader', 'summarizer'],
+            'Document Analyst' => ['document_search', 'file_reader', 'summarizer', 'save_memory'],
+            'Database Explorer' => ['sql_query', 'summarizer', 'save_memory'],
+            'Research Assistant' => ['document_search', 'sql_query', 'file_reader', 'summarizer', 'save_memory'],
         ];
 
         foreach ($agentTools as $agentName => $toolSlugs) {

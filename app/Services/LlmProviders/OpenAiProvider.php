@@ -124,8 +124,23 @@ class OpenAiProvider implements LlmProvider
             }
 
             if (isset($message['tool_calls'])) {
-                $formatted['tool_calls'] = $message['tool_calls'];
-                unset($formatted['content']);
+                $formatted['content'] = $message['content'] ?? null;
+                $formatted['tool_calls'] = array_map(function (array $tc) {
+                    // Already in OpenAI format (loaded from DB)
+                    if (isset($tc['function'])) {
+                        return $tc;
+                    }
+
+                    // Flat format (from streaming accumulator) — convert to OpenAI format
+                    return [
+                        'id' => $tc['id'],
+                        'type' => 'function',
+                        'function' => [
+                            'name' => $tc['name'],
+                            'arguments' => is_string($tc['arguments']) ? $tc['arguments'] : json_encode($tc['arguments']),
+                        ],
+                    ];
+                }, $message['tool_calls']);
             }
 
             return $formatted;

@@ -20,7 +20,6 @@ class DataSourceController extends Controller
     public function index(): Response
     {
         $dataSources = DataSource::query()
-            ->withCount('documents')
             ->latest()
             ->get();
 
@@ -29,13 +28,9 @@ class DataSourceController extends Controller
         ]);
     }
 
-    public function show(DataSource $dataSource): Response
+    public function show(DataSource $dataSource): RedirectResponse
     {
-        $dataSource->load('documents');
-
-        return Inertia::render('DataSources/Show', [
-            'dataSource' => $dataSource,
-        ]);
+        return redirect()->route('data-sources.edit', $dataSource);
     }
 
     public function create(): Response
@@ -71,7 +66,7 @@ class DataSourceController extends Controller
             default => null,
         };
 
-        return redirect()->route('data-sources.show', $dataSource)
+        return redirect()->route('data-sources.edit', $dataSource)
             ->with('success', 'Data source created successfully.');
     }
 
@@ -88,6 +83,7 @@ class DataSourceController extends Controller
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'ai_context' => $request->validated('ai_context'),
+            'allowed_tables' => $request->validated('allowed_tables'),
         ];
 
         $configuration = $request->validated('configuration');
@@ -115,7 +111,7 @@ class DataSourceController extends Controller
             };
         }
 
-        return redirect()->route('data-sources.show', $dataSource)
+        return redirect()->route('data-sources.edit', $dataSource)
             ->with('success', 'Data source updated successfully.');
     }
 
@@ -130,7 +126,7 @@ class DataSourceController extends Controller
 
         $dataSource->update(['status' => 'pending', 'error_message' => null]);
 
-        return redirect()->route('data-sources.show', $dataSource)
+        return redirect()->route('data-sources.edit', $dataSource)
             ->with('success', 'Re-indexing started.');
     }
 

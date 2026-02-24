@@ -10,6 +10,7 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import DataSourceContextController from '@/actions/App/Http/Controllers/DataSourceContextController';
+import { getCsrfHeaders } from '@/lib/utils';
 
 type ChatMessage = {
     role: 'user' | 'assistant' | 'tool';
@@ -36,16 +37,6 @@ const toolActivity = ref<string | null>(null);
 const error = ref<string | null>(null);
 const messagesContainer = ref<HTMLElement | null>(null);
 const textarea = ref<HTMLTextAreaElement | null>(null);
-
-function getCsrfHeaders(): Record<string, string> {
-    const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
-    if (match) {
-        return { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) };
-    }
-
-    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    return { 'X-CSRF-TOKEN': token };
-}
 
 function scrollToBottom() {
     nextTick(() => {
@@ -95,7 +86,8 @@ async function sendToApi(chatMessages: ChatMessage[]) {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            const body = await response.json().catch(() => null);
+            throw new Error(body?.message || `HTTP ${response.status}: ${response.statusText}`);
         }
 
         const reader = response.body?.getReader();

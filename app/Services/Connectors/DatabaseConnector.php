@@ -90,9 +90,10 @@ class DatabaseConnector implements DataSourceConnector
             default => throw new \InvalidArgumentException("Unsupported database driver: {$config['driver']}"),
         };
 
-        $pdo = new PDO($dsn, $config['username'], $config['password'], [
+        $pdo = new PDO($dsn, $config['username'], $config['password'] ?? '', [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_TIMEOUT => 5,
+            PDO::ATTR_CASE => PDO::CASE_UPPER,
         ]);
 
         match ($config['driver']) {

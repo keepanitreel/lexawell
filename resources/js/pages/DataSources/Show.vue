@@ -10,7 +10,6 @@ import {
     Pencil,
     Trash2,
 } from 'lucide-vue-next';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -64,21 +63,6 @@ const typeLabels: Record<string, string> = {
     s3: 'S3 Storage',
 };
 
-const statusVariant = (
-    status: string,
-): 'default' | 'secondary' | 'destructive' | 'outline' => {
-    switch (status) {
-        case 'ready':
-            return 'default';
-        case 'indexing':
-            return 'secondary';
-        case 'failed':
-            return 'destructive';
-        default:
-            return 'outline';
-    }
-};
-
 function formatFileSize(bytes: number | null): string {
     if (!bytes) return '—';
     if (bytes < 1024) return `${bytes} B`;
@@ -124,9 +108,6 @@ function deleteDataSource() {
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
-                    <Badge :variant="statusVariant(dataSource.status)">
-                        {{ dataSource.status }}
-                    </Badge>
                     <Button variant="outline" size="sm" as-child>
                         <Link :href="`/data-sources/${dataSource.id}/edit`">
                             <Pencil class="mr-2 size-4" />

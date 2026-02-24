@@ -123,34 +123,44 @@ test('calls llm and stores assistant response', function () {
 test('executes tool calls and loops back', function () {
     [$conversation] = setupConversation();
 
-    \Illuminate\Support\Facades\Http::fake([
-        'api.openai.com/*' => \Illuminate\Support\Facades\Http::sequence()
-            ->push([
-                'choices' => [[
-                    'message' => [
-                        'role' => 'assistant',
-                        'content' => null,
-                        'tool_calls' => [[
-                            'id' => 'call_1',
-                            'type' => 'function',
-                            'function' => [
-                                'name' => 'document_search',
-                                'arguments' => '{"query":"test"}',
-                            ],
-                        ]],
-                    ],
-                    'finish_reason' => 'tool_calls',
-                ]],
-                'usage' => ['prompt_tokens' => 30, 'completion_tokens' => 15],
-            ])
-            ->push([
-                'choices' => [[
-                    'message' => ['role' => 'assistant', 'content' => 'Based on the search results...'],
-                    'finish_reason' => 'stop',
-                ]],
-                'usage' => ['prompt_tokens' => 50, 'completion_tokens' => 20],
-            ]),
+    $chatSequence = \Illuminate\Support\Facades\Http::sequence()
+        ->push([
+            'choices' => [[
+                'message' => [
+                    'role' => 'assistant',
+                    'content' => null,
+                    'tool_calls' => [[
+                        'id' => 'call_1',
+                        'type' => 'function',
+                        'function' => [
+                            'name' => 'document_search',
+                            'arguments' => '{"query":"test"}',
+                        ],
+                    ]],
+                ],
+                'finish_reason' => 'tool_calls',
+            ]],
+            'usage' => ['prompt_tokens' => 30, 'completion_tokens' => 15],
+        ])
+        ->push([
+            'choices' => [[
+                'message' => ['role' => 'assistant', 'content' => 'Based on the search results...'],
+                'finish_reason' => 'stop',
+            ]],
+            'usage' => ['prompt_tokens' => 50, 'completion_tokens' => 20],
+        ]);
+
+    $embeddingResponse = \Illuminate\Support\Facades\Http::response([
+        'data' => [['embedding' => array_fill(0, 1536, 0.1), 'index' => 0]],
     ]);
+
+    \Illuminate\Support\Facades\Http::fake(function ($request) use ($chatSequence, $embeddingResponse) {
+        if (str_contains($request->url(), '/v1/embeddings')) {
+            return $embeddingResponse;
+        }
+
+        return $chatSequence($request);
+    });
 
     $orchestrator = app(ChatOrchestrator::class);
     $result = $orchestrator->handleMessage($conversation, 'Search for test');

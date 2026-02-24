@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { sendMessage as sendMessageAction } from '@/actions/App/Http/Controllers/ConversationController';
+import { getCsrfHeaders } from '@/lib/utils';
 
 export type ChatMessage = {
     id: number | string;
@@ -13,18 +14,6 @@ export type ToolCall = {
     name: string;
     status: string;
 };
-
-function getCsrfHeaders(): Record<string, string> {
-    // Prefer the XSRF-TOKEN cookie (refreshed by Laravel on every response, stays current with SPA navigation)
-    const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
-    if (match) {
-        return { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) };
-    }
-
-    // Fallback to meta tag (only set on initial full page load)
-    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    return { 'X-CSRF-TOKEN': token };
-}
 
 export function useChat(conversationId: number, initialMessages: ChatMessage[] = []) {
     const messages = ref<ChatMessage[]>([...initialMessages]);

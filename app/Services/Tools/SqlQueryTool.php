@@ -99,6 +99,15 @@ class SqlQueryTool implements ToolInterface
             return ToolResult::error('Data source has no database configuration.');
         }
 
+        // Check table access guardrails
+        $allowedTables = $dataSource->allowed_tables;
+        if (! empty($allowedTables)) {
+            $blockedTable = $this->findBlockedTable($query, $allowedTables);
+            if ($blockedTable) {
+                return ToolResult::error("Access denied: the table '{$blockedTable}' is not in the allowed tables list for this data source.");
+            }
+        }
+
         try {
             $connectionName = 'dynamic_'.$dataSource->id;
 
@@ -177,6 +186,28 @@ class SqlQueryTool implements ToolInterface
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Check if the query references any table not in the allowed list.
+     *
+     * @param  list<string>  $allowedTables
+     */
+    private function findBlockedTable(string $query, array $allowedTables): ?string
+    {
+        // Extract table names from FROM and JOIN clauses
+        $pattern = '/\b(?:FROM|JOIN)\s+[`"]?(\w+)[`"]?/i';
+        preg_match_all($pattern, $query, $matches);
+
+        $referencedTables = array_unique($matches[1] ?? []);
+
+        foreach ($referencedTables as $table) {
+            if (! in_array($table, $allowedTables, true)) {
+                return $table;
+            }
+        }
+
+        return null;
     }
 
     private function isReadOnly(string $query): bool

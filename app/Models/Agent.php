@@ -6,11 +6,13 @@ use App\Concerns\BelongsToTeam;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Agent extends Model
 {
     /** @use HasFactory<\Database\Factories\AgentFactory> */
-    use BelongsToTeam, HasFactory;
+    use BelongsToTeam, HasFactory, SoftDeletes;
 
     /**
      * @var list<string>
@@ -57,6 +59,14 @@ class Agent extends Model
             ->withPivot('configuration')
             ->withTimestamps()
             ->using(AgentToolPivot::class);
+    }
+
+    /**
+     * @return HasMany<AgentMemory, $this>
+     */
+    public function memories(): HasMany
+    {
+        return $this->hasMany(AgentMemory::class);
     }
 
     /**

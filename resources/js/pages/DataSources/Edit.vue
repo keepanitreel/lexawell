@@ -20,6 +20,7 @@ interface DataSource {
     ai_context: string | null;
     allowed_tables: string[] | null;
     configuration: Record<string, unknown> | null;
+    schema_cache: { tables?: Record<string, unknown> } | null;
 }
 
 const props = defineProps<{
@@ -37,6 +38,12 @@ const name = ref(props.dataSource.name);
 const description = ref(props.dataSource.description ?? '');
 const aiContext = ref(props.dataSource.ai_context ?? '');
 const allowedTables = ref<string[] | null>(props.dataSource.allowed_tables ?? null);
+const cachedTables = computed(() => {
+    const tables = props.dataSource.schema_cache?.tables;
+    if (!tables) return [];
+    return Object.keys(tables).sort();
+});
+const hasConfiguration = computed(() => !!props.dataSource.configuration && Object.keys(props.dataSource.configuration).length > 0);
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
@@ -461,11 +468,12 @@ function submit() {
                             </div>
                         </Collapsible>
 
-                        <!-- Table List (database only) -->
-                        <div v-if="dataSource.type === 'database'" class="rounded-lg border border-border px-4 py-4">
+                        <!-- Table List (database only, when connection exists) -->
+                        <div v-if="dataSource.type === 'database' && hasConfiguration" class="rounded-lg border border-border px-4 py-4">
                             <TableList
                                 v-model="allowedTables"
                                 :data-source-id="dataSource.id"
+                                :initial-tables="cachedTables"
                             />
                         </div>
                     </div>

@@ -111,11 +111,7 @@ test('user can view a data source', function () {
         ->withSession(['current_team_id' => $team->id])
         ->get(route('data-sources.show', $dataSource));
 
-    $response->assertSuccessful();
-    $response->assertInertia(fn ($page) => $page
-        ->component('DataSources/Show')
-        ->has('dataSource')
-    );
+    $response->assertRedirect(route('data-sources.edit', $dataSource));
 });
 
 test('user can delete a data source', function () {
@@ -217,7 +213,7 @@ test('user can update a data source', function () {
             'ai_context' => 'The users table has email and name columns.',
         ]);
 
-    $response->assertRedirect(route('data-sources.show', $dataSource));
+    $response->assertRedirect(route('data-sources.edit', $dataSource));
 
     $dataSource->refresh();
     expect($dataSource->name)->toBe('New Name')
@@ -287,7 +283,7 @@ test('user can update a data source configuration', function () {
             ],
         ]);
 
-    $response->assertRedirect(route('data-sources.show', $dataSource));
+    $response->assertRedirect(route('data-sources.edit', $dataSource));
 
     $dataSource->refresh();
     expect($dataSource->configuration['host'])->toBe('new-host')
@@ -321,4 +317,25 @@ test('updating without configuration preserves existing configuration', function
     $dataSource->refresh();
     expect($dataSource->name)->toBe('Updated Name')
         ->and($dataSource->configuration['host'])->toBe('my-host');
+});
+
+test('user can save allowed tables for a data source', function () {
+    [$user, $team] = createUserWithTeam();
+
+    $dataSource = DataSource::factory()->create([
+        'team_id' => $team->id,
+        'type' => 'database',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->withSession(['current_team_id' => $team->id])
+        ->put(route('data-sources.update', $dataSource), [
+            'name' => $dataSource->name,
+            'allowed_tables' => ['users', 'posts'],
+        ]);
+
+    $response->assertRedirect();
+
+    $dataSource->refresh();
+    expect($dataSource->allowed_tables)->toBe(['users', 'posts']);
 });
