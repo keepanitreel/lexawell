@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft, CheckCircle2, Loader2, XCircle } from 'lucide-vue-next';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Loader2, Trash2, XCircle } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
+import TableList from '@/components/data-sources/TableList.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { getCsrfHeaders } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 
 interface DataSource {
@@ -15,6 +18,7 @@ interface DataSource {
     description: string | null;
     type: string;
     ai_context: string | null;
+    allowed_tables: string[] | null;
     configuration: Record<string, unknown> | null;
 }
 
@@ -24,8 +28,7 @@ const props = defineProps<{
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Data Sources', href: '/data-sources' },
-    { title: props.dataSource.name, href: `/data-sources/${props.dataSource.id}` },
-    { title: 'Edit' },
+    { title: props.dataSource.name },
 ];
 
 const config = props.dataSource.configuration ?? {};
@@ -33,8 +36,13 @@ const config = props.dataSource.configuration ?? {};
 const name = ref(props.dataSource.name);
 const description = ref(props.dataSource.description ?? '');
 const aiContext = ref(props.dataSource.ai_context ?? '');
+const allowedTables = ref<string[] | null>(props.dataSource.allowed_tables ?? null);
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
+
+// Collapsible state (default collapsed on edit page)
+const dbConnectionOpen = ref(false);
+const s3ConnectionOpen = ref(false);
 
 // Database config
 const dbDriver = ref(String(config.driver ?? 'pgsql'));
@@ -54,6 +62,25 @@ const s3Prefix = ref(String(config.prefix ?? ''));
 // Test connection state
 const testingConnection = ref(false);
 const connectionResult = ref<{ success: boolean; message: string } | null>(null);
+
+// Connection summaries
+const dbConnectionSummary = computed(() => {
+    const driver = dbDriver.value;
+    const user = dbUsername.value || 'user';
+    const host = dbHost.value || 'localhost';
+    const port = dbPort.value;
+    const db = dbDatabase.value || 'database';
+    return `${driver}://${user}@${host}:${port}/${db}`;
+});
+
+const s3ConnectionSummary = computed(() => {
+    const bucket = s3Bucket.value || 'bucket';
+    const region = s3Region.value || 'us-east-1';
+    const prefix = s3Prefix.value ? `/${s3Prefix.value}` : '';
+    return `s3://${bucket}${prefix} (${region})`;
+});
+
+const hasRightColumn = computed(() => props.dataSource.type === 'database' || props.dataSource.type === 's3');
 
 const currentConfiguration = computed<Record<string, unknown>>(() => {
     if (props.dataSource.type === 'database') {
@@ -87,10 +114,11 @@ async function testConnection() {
     try {
         const response = await fetch('/data-sources/test-connection', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 'Accept': 'application/json',
+                ...getCsrfHeaders(),
             },
             body: JSON.stringify({
                 type: props.dataSource.type,
@@ -105,6 +133,12 @@ async function testConnection() {
     }
 }
 
+function deleteDataSource() {
+    if (confirm('Are you sure you want to delete this data source?')) {
+        router.delete(`/data-sources/${props.dataSource.id}`);
+    }
+}
+
 function submit() {
     processing.value = true;
     errors.value = {};
@@ -115,6 +149,7 @@ function submit() {
         name: name.value,
         description: description.value || undefined,
         ai_context: aiContext.value || undefined,
+        allowed_tables: allowedTables.value,
         ...(hasConfiguration ? { configuration: currentConfiguration.value } : {}),
     }, {
         onError: (errs) => {
@@ -129,285 +164,330 @@ function submit() {
 </script>
 
 <template>
-    <Head :title="`Edit ${dataSource.name}`" />
+    <Head :title="dataSource.name" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-6 p-4">
-            <div class="mx-auto w-full max-w-2xl">
+            <div class="mx-auto w-full" :class="hasRightColumn ? 'max-w-5xl' : 'max-w-2xl'">
                 <div class="mb-6 flex items-center gap-4">
                     <Button variant="ghost" size="icon" as-child>
-                        <a :href="`/data-sources/${dataSource.id}`">
+                        <Link href="/data-sources">
                             <ArrowLeft class="size-4" />
-                        </a>
+                        </Link>
                     </Button>
                     <h1 class="text-xl font-semibold">
-                        Edit Data Source
+                        {{ dataSource.name }}
                     </h1>
                 </div>
 
-                <div class="space-y-4">
-                    <div>
-                        <Label for="name">Name</Label>
-                        <Input
-                            id="name"
-                            v-model="name"
-                            placeholder="e.g. Product Documentation"
-                            class="mt-1.5"
-                        />
-                        <p
-                            v-if="errors.name"
-                            class="mt-1 text-sm text-destructive"
-                        >
-                            {{ errors.name }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <Label for="description">
-                            Description
-                            <span class="text-muted-foreground">(optional)</span>
-                        </Label>
-                        <Input
-                            id="description"
-                            v-model="description"
-                            placeholder="Brief description of what this data source contains"
-                            class="mt-1.5"
-                        />
-                        <p
-                            v-if="errors.description"
-                            class="mt-1 text-sm text-destructive"
-                        >
-                            {{ errors.description }}
-                        </p>
-                    </div>
-
-                    <!-- Database Configuration -->
-                    <template v-if="dataSource.type === 'database'">
-                        <div class="border-t border-border pt-4">
-                            <h3 class="mb-1 text-base font-medium">
-                                Database connection
-                            </h3>
-                            <p class="text-muted-foreground mb-4 text-sm">
-                                Update your database credentials. The connection will be re-tested on save.
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+                    <!-- Left column (3/5) -->
+                    <div class="space-y-4" :class="hasRightColumn ? 'lg:col-span-3' : 'lg:col-span-5'">
+                        <div>
+                            <Label for="name">Name</Label>
+                            <Input
+                                id="name"
+                                v-model="name"
+                                placeholder="e.g. Product Documentation"
+                                class="mt-1.5"
+                            />
+                            <p
+                                v-if="errors.name"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.name }}
                             </p>
-
-                            <div class="space-y-4">
-                                <div>
-                                    <Label for="db-driver">Driver</Label>
-                                    <select
-                                        id="db-driver"
-                                        v-model="dbDriver"
-                                        class="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs mt-1.5"
-                                    >
-                                        <option value="mysql">MySQL</option>
-                                        <option value="pgsql">PostgreSQL</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <Label for="db-host">Host</Label>
-                                    <Input
-                                        id="db-host"
-                                        v-model="dbHost"
-                                        placeholder="localhost"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="db-port">Port</Label>
-                                    <Input
-                                        id="db-port"
-                                        v-model="dbPort"
-                                        type="number"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="db-database">Database</Label>
-                                    <Input
-                                        id="db-database"
-                                        v-model="dbDatabase"
-                                        placeholder="my_database"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="db-username">Username</Label>
-                                    <Input
-                                        id="db-username"
-                                        v-model="dbUsername"
-                                        placeholder="db_user"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="db-password">Password</Label>
-                                    <Input
-                                        id="db-password"
-                                        v-model="dbPassword"
-                                        type="password"
-                                        placeholder="Leave blank to keep current"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Button
-                                        variant="outline"
-                                        :disabled="testingConnection"
-                                        @click="testConnection"
-                                    >
-                                        <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
-                                        Test Connection
-                                    </Button>
-
-                                    <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
-                                        <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                        <XCircle v-else class="size-4 text-destructive" />
-                                        <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
-                                            {{ connectionResult.message }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
-                    </template>
 
-                    <!-- S3 Configuration -->
-                    <template v-if="dataSource.type === 's3'">
-                        <div class="border-t border-border pt-4">
-                            <h3 class="mb-1 text-base font-medium">
-                                S3 connection
-                            </h3>
-                            <p class="text-muted-foreground mb-4 text-sm">
-                                Update your S3 bucket credentials. The connection will be re-tested on save.
-                            </p>
-
-                            <div class="space-y-4">
-                                <div>
-                                    <Label for="s3-bucket">Bucket</Label>
-                                    <Input
-                                        id="s3-bucket"
-                                        v-model="s3Bucket"
-                                        placeholder="my-bucket"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="s3-region">Region</Label>
-                                    <Input
-                                        id="s3-region"
-                                        v-model="s3Region"
-                                        placeholder="us-east-1"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="s3-access-key">Access Key</Label>
-                                    <Input
-                                        id="s3-access-key"
-                                        v-model="s3AccessKey"
-                                        placeholder="AKIA..."
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="s3-secret-key">Secret Key</Label>
-                                    <Input
-                                        id="s3-secret-key"
-                                        v-model="s3SecretKey"
-                                        type="password"
-                                        placeholder="Leave blank to keep current"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label for="s3-prefix">
-                                        Prefix
-                                        <span class="text-muted-foreground">(optional)</span>
-                                    </Label>
-                                    <Input
-                                        id="s3-prefix"
-                                        v-model="s3Prefix"
-                                        placeholder="e.g. documents/"
-                                        class="mt-1.5"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Button
-                                        variant="outline"
-                                        :disabled="testingConnection"
-                                        @click="testConnection"
-                                    >
-                                        <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
-                                        Test Connection
-                                    </Button>
-
-                                    <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
-                                        <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                        <XCircle v-else class="size-4 text-destructive" />
-                                        <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
-                                            {{ connectionResult.message }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-
-                    <!-- AI Context -->
-                    <div v-if="dataSource.type === 'database' || dataSource.type === 's3'">
-                        <div class="flex items-center justify-between">
-                            <Label for="ai-context">
-                                Help the AI understand your data
+                        <div>
+                            <Label for="description">
+                                Description
                                 <span class="text-muted-foreground">(optional)</span>
                             </Label>
-                            <ContextAssistant
+                            <Input
+                                id="description"
+                                v-model="description"
+                                placeholder="Brief description of what this data source contains"
+                                class="mt-1.5"
+                            />
+                            <p
+                                v-if="errors.description"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.description }}
+                            </p>
+                        </div>
+
+                        <!-- AI Context -->
+                        <div v-if="dataSource.type === 'database' || dataSource.type === 's3'">
+                            <div class="flex items-center justify-between">
+                                <Label for="ai-context">
+                                    Help the AI understand your data
+                                    <span class="text-muted-foreground">(optional)</span>
+                                </Label>
+                                <ContextAssistant
+                                    v-model="aiContext"
+                                    :type="dataSource.type"
+                                    :data-source-id="dataSource.id"
+                                />
+                            </div>
+                            <textarea
+                                id="ai-context"
                                 v-model="aiContext"
-                                :type="dataSource.type"
+                                rows="6"
+                                class="border-input bg-background text-foreground placeholder:text-muted-foreground flex w-full rounded-md border px-3 py-2 text-sm shadow-xs mt-1.5 resize-y"
+                                placeholder="Describe your tables, columns, relationships, and any domain-specific terminology. For example: 'The vins table stores vehicle identification numbers. created_at is when the record was added. The dealers table links to vins via dealer_id.'"
+                            />
+                            <p class="text-muted-foreground mt-1.5 text-xs">
+                                This context helps the AI write accurate queries against your data.
+                            </p>
+                            <p
+                                v-if="errors.ai_context"
+                                class="mt-1 text-sm text-destructive"
+                            >
+                                {{ errors.ai_context }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Right column (2/5) - only for database/s3 -->
+                    <div v-if="hasRightColumn" class="space-y-6 lg:col-span-2">
+                        <!-- Database Connection (collapsible) -->
+                        <Collapsible v-if="dataSource.type === 'database'" v-model:open="dbConnectionOpen">
+                            <div class="rounded-lg border border-border">
+                                <CollapsibleTrigger class="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors">
+                                    <div class="space-y-1">
+                                        <h3 class="text-sm font-medium">Database Connection</h3>
+                                        <p v-if="!dbConnectionOpen" class="text-xs text-muted-foreground font-mono truncate max-w-[220px]">
+                                            {{ dbConnectionSummary }}
+                                        </p>
+                                    </div>
+                                    <ChevronDown v-if="dbConnectionOpen" class="size-4 shrink-0 text-muted-foreground" />
+                                    <ChevronRight v-else class="size-4 shrink-0 text-muted-foreground" />
+                                </CollapsibleTrigger>
+
+                                <CollapsibleContent>
+                                    <div class="border-t border-border px-4 py-4">
+                                        <p class="text-muted-foreground mb-4 text-xs">
+                                            Update your database credentials. The connection will be re-tested on save.
+                                        </p>
+
+                                        <div class="space-y-3">
+                                            <div>
+                                                <Label for="db-driver" class="text-xs">Driver</Label>
+                                                <select
+                                                    id="db-driver"
+                                                    v-model="dbDriver"
+                                                    class="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs mt-1"
+                                                >
+                                                    <option value="mysql">MySQL</option>
+                                                    <option value="pgsql">PostgreSQL</option>
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <Label for="db-host" class="text-xs">Host</Label>
+                                                <Input
+                                                    id="db-host"
+                                                    v-model="dbHost"
+                                                    placeholder="localhost"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="db-port" class="text-xs">Port</Label>
+                                                <Input
+                                                    id="db-port"
+                                                    v-model="dbPort"
+                                                    type="number"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="db-database" class="text-xs">Database</Label>
+                                                <Input
+                                                    id="db-database"
+                                                    v-model="dbDatabase"
+                                                    placeholder="my_database"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="db-username" class="text-xs">Username</Label>
+                                                <Input
+                                                    id="db-username"
+                                                    v-model="dbUsername"
+                                                    placeholder="db_user"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="db-password" class="text-xs">Password</Label>
+                                                <Input
+                                                    id="db-password"
+                                                    v-model="dbPassword"
+                                                    type="password"
+                                                    placeholder="Leave blank to keep current"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    :disabled="testingConnection"
+                                                    @click="testConnection"
+                                                >
+                                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                                    Test Connection
+                                                </Button>
+
+                                                <div v-if="connectionResult" class="mt-2 flex items-center gap-2 text-sm">
+                                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
+                                                    <XCircle v-else class="size-4 text-destructive" />
+                                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                                        {{ connectionResult.message }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </CollapsibleContent>
+                            </div>
+                        </Collapsible>
+
+                        <!-- S3 Connection (collapsible) -->
+                        <Collapsible v-if="dataSource.type === 's3'" v-model:open="s3ConnectionOpen">
+                            <div class="rounded-lg border border-border">
+                                <CollapsibleTrigger class="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors">
+                                    <div class="space-y-1">
+                                        <h3 class="text-sm font-medium">S3 Connection</h3>
+                                        <p v-if="!s3ConnectionOpen" class="text-xs text-muted-foreground font-mono truncate max-w-[220px]">
+                                            {{ s3ConnectionSummary }}
+                                        </p>
+                                    </div>
+                                    <ChevronDown v-if="s3ConnectionOpen" class="size-4 shrink-0 text-muted-foreground" />
+                                    <ChevronRight v-else class="size-4 shrink-0 text-muted-foreground" />
+                                </CollapsibleTrigger>
+
+                                <CollapsibleContent>
+                                    <div class="border-t border-border px-4 py-4">
+                                        <p class="text-muted-foreground mb-4 text-xs">
+                                            Update your S3 bucket credentials. The connection will be re-tested on save.
+                                        </p>
+
+                                        <div class="space-y-3">
+                                            <div>
+                                                <Label for="s3-bucket" class="text-xs">Bucket</Label>
+                                                <Input
+                                                    id="s3-bucket"
+                                                    v-model="s3Bucket"
+                                                    placeholder="my-bucket"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-region" class="text-xs">Region</Label>
+                                                <Input
+                                                    id="s3-region"
+                                                    v-model="s3Region"
+                                                    placeholder="us-east-1"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-access-key" class="text-xs">Access Key</Label>
+                                                <Input
+                                                    id="s3-access-key"
+                                                    v-model="s3AccessKey"
+                                                    placeholder="AKIA..."
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-secret-key" class="text-xs">Secret Key</Label>
+                                                <Input
+                                                    id="s3-secret-key"
+                                                    v-model="s3SecretKey"
+                                                    type="password"
+                                                    placeholder="Leave blank to keep current"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-prefix" class="text-xs">
+                                                    Prefix
+                                                    <span class="text-muted-foreground">(optional)</span>
+                                                </Label>
+                                                <Input
+                                                    id="s3-prefix"
+                                                    v-model="s3Prefix"
+                                                    placeholder="e.g. documents/"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    :disabled="testingConnection"
+                                                    @click="testConnection"
+                                                >
+                                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                                    Test Connection
+                                                </Button>
+
+                                                <div v-if="connectionResult" class="mt-2 flex items-center gap-2 text-sm">
+                                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
+                                                    <XCircle v-else class="size-4 text-destructive" />
+                                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                                        {{ connectionResult.message }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </CollapsibleContent>
+                            </div>
+                        </Collapsible>
+
+                        <!-- Table List (database only) -->
+                        <div v-if="dataSource.type === 'database'" class="rounded-lg border border-border px-4 py-4">
+                            <TableList
+                                v-model="allowedTables"
                                 :data-source-id="dataSource.id"
                             />
                         </div>
-                        <textarea
-                            id="ai-context"
-                            v-model="aiContext"
-                            rows="6"
-                            class="border-input bg-background text-foreground placeholder:text-muted-foreground flex w-full rounded-md border px-3 py-2 text-sm shadow-xs mt-1.5 resize-y"
-                            placeholder="Describe your tables, columns, relationships, and any domain-specific terminology. For example: 'The vins table stores vehicle identification numbers. created_at is when the record was added. The dealers table links to vins via dealer_id.'"
-                        />
-                        <p class="text-muted-foreground mt-1.5 text-xs">
-                            This context helps the AI write accurate queries against your data.
-                        </p>
-                        <p
-                            v-if="errors.ai_context"
-                            class="mt-1 text-sm text-destructive"
-                        >
-                            {{ errors.ai_context }}
-                        </p>
                     </div>
+                </div>
 
-                    <div class="flex justify-end gap-3 pt-2">
-                        <Button variant="outline" as-child>
-                            <a :href="`/data-sources/${dataSource.id}`">
-                                Cancel
-                            </a>
-                        </Button>
-                        <Button
-                            :disabled="!name.trim() || processing"
-                            @click="submit"
-                        >
-                            {{ processing ? 'Saving...' : 'Save Changes' }}
-                        </Button>
-                    </div>
+                <!-- Save/Delete buttons span full width below both columns -->
+                <div class="mt-6 flex justify-end gap-3">
+                    <Button variant="destructive" @click="deleteDataSource">
+                        <Trash2 class="mr-2 size-4" />
+                        Delete
+                    </Button>
+                    <Button variant="outline" as-child>
+                        <Link href="/data-sources">
+                            Cancel
+                        </Link>
+                    </Button>
+                    <Button
+                        :disabled="!name.trim() || processing"
+                        @click="submit"
+                    >
+                        {{ processing ? 'Saving...' : 'Save Changes' }}
+                    </Button>
                 </div>
             </div>
         </div>

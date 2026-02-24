@@ -17,6 +17,7 @@ import { ref, computed, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
+import { getCsrfHeaders } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -172,10 +173,11 @@ async function testConnection() {
     try {
         const response = await fetch('/data-sources/test-connection', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 'Accept': 'application/json',
+                ...getCsrfHeaders(),
             },
             body: JSON.stringify({
                 type: selectedType.value,
