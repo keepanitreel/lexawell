@@ -1,0 +1,96 @@
+{
+  "brand": "LexaWell",
+  "colors": {
+    "primary": {
+      "name": "Primary Purple",
+      "hex": "#7C3AED"
+    },
+    "accent": {
+      "name": "Accent Glow",
+      "hex": "#22D3EE"
+    },
+    "navy": {
+      "name": "Deep Navy",
+      "hex": "#0A0F1E"
+    },
+    "slate": {
+      "name": "Dark Slate",
+      "hex": "#111827"
+    },
+    "white": {
+      "name": "Pure White",
+      "hex": "#FFFFFF"
+    },
+    "mutedText": {
+      "name": "Muted Text",
+      "hex": "#AAB0C0"
+    }
+  },
+  "gradients": {
+    "logoGradient": {
+      "name": "Purple \u2192 Cyan",
+      "stops": [
+        {
+          "hex": "#7C3AED",
+          "pos": 0
+        },
+        {
+          "hex": "#06B6D4",
+          "pos": 100
+        }
+      ]
+    }
+  },
+  "typography": {
+    "recommended": [
+      {
+        "family": "Manrope",
+        "usage": "Headlines / UI"
+      },
+      {
+        "family": "Inter",
+        "usage": "Body / UI"
+      },
+      {
+        "family": "Sora",
+        "usage": "Alternative headline"
+      }
+    ],
+    "weights": {
+      "headline": [
+        600,
+        700,
+        800
+      ],
+      "body": [
+        400,
+        500,
+        600
+      ]
+    }
+  },
+  "radii": {
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "logo": {
+    "mark": "LW monogram + ripples",
+    "clearSpaceRule": "Keep at least 0.5\u00d7 the logo mark height as clear space on all sides.",
+    "minSize": {
+      "icon_px": 16,
+      "lockup_px": 120
+    }
+  }
+}

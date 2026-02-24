@@ -1,0 +1,1 @@
+So this database holds the data for Vinchex an app that accepts Vins and Lien holder then sends the Vins to Data Providers in order verify the Lien holder matches the registration of the vehicle. Some states will not return data so it is marked as restricted.

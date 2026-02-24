@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="grad" x1="140" y1="110" x2="410" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="transparent"/>
+  <path d="M150 150
+           Q150 132 168 132
+           H230
+           Q248 132 248 150
+           V272
+           H318
+           Q330 272 336 262
+           L372 198
+           Q382 180 402 180
+           Q430 180 430 208
+           V304
+           Q430 322 412 322
+           H354
+           Q336 322 336 304
+           V260
+           L300 320
+           Q292 332 278 332
+           H232
+           Q216 332 208 318
+           L182 272
+           V304
+           Q182 322 164 322
+           H168
+           Q150 322 150 304
+           Z"
+        fill="url(#grad)" />
+  <g fill="none" stroke="#7C3AED" stroke-width="10" opacity="0.85" stroke-linecap="round">
+    <ellipse cx="256" cy="372" rx="150" ry="34"/>
+    <ellipse cx="256" cy="372" rx="112" ry="26" opacity="0.70"/>
+    <ellipse cx="256" cy="372" rx="76" ry="18" opacity="0.60"/>
+  </g>
+</svg>
