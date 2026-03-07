@@ -4,6 +4,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 

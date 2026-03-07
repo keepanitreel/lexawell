@@ -2,6 +2,10 @@
 
 use App\Models\User;
 
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
     $response->assertRedirect(route('login'));
@@ -22,7 +26,9 @@ test('dashboard returns expected inertia props', function () {
     $response = $this->get(route('dashboard'));
 
     $response->assertOk();
-    $response->assertInertiaComponent('Dashboard');
-    $response->assertInertiaPropsHas('stats');
-    $response->assertInertiaPropsHas('recentConversations');
+    $response->assertInertia(fn ($page) => $page
+        ->component('Dashboard')
+        ->has('stats')
+        ->has('recentConversations')
+    );
 });
