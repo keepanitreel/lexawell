@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { Database, MessageSquare, Bot } from 'lucide-vue-next';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 
 withDefaults(
     defineProps<{
@@ -49,19 +49,29 @@ withDefaults(
         </header>
 
         <!-- Hero -->
-        <main class="flex flex-1 flex-col items-center justify-center px-6 py-16 lg:py-24">
+        <main
+            class="flex flex-1 flex-col items-center justify-center px-6 py-16 lg:py-24"
+        >
             <div class="mx-auto max-w-3xl text-center">
-                <div class="mb-6 inline-flex items-center rounded-full border border-border bg-muted/50 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                <div
+                    class="mb-6 inline-flex items-center rounded-full border border-border bg-muted/50 px-4 py-1.5 text-xs font-medium text-muted-foreground"
+                >
                     AI-powered data exploration
                 </div>
                 <h1 class="mb-4 text-4xl font-bold tracking-tight lg:text-5xl">
                     Ask Your Data
-                    <span class="bg-gradient-to-r from-purple-500 to-indigo-500 bg-clip-text text-transparent">Anything</span>
+                    <span
+                        class="bg-gradient-to-r from-purple-500 to-indigo-500 bg-clip-text text-transparent"
+                        >Anything</span
+                    >
                 </h1>
                 <p class="mx-auto mb-10 max-w-xl text-lg text-muted-foreground">
-                    Connect your databases, configure AI agents, and have natural conversations with your data. No SQL required.
+                    Connect your databases, configure AI agents, and have
+                    natural conversations with your data. No SQL required.
                 </p>
-                <div class="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+                <div
+                    class="flex flex-col items-center gap-3 sm:flex-row sm:justify-center"
+                >
                     <Link
                         v-if="$page.props.auth.user"
                         href="/dashboard"
@@ -89,38 +99,55 @@ withDefaults(
 
             <!-- Feature cards -->
             <div class="mx-auto mt-20 grid max-w-4xl gap-6 sm:grid-cols-3">
-                <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
+                <div
+                    class="rounded-xl border border-border bg-card p-6 shadow-sm"
+                >
+                    <div
+                        class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10"
+                    >
                         <Database class="h-5 w-5 text-purple-500" />
                     </div>
                     <h3 class="mb-1 font-semibold">Connect Sources</h3>
                     <p class="text-sm text-muted-foreground">
-                        Link your PostgreSQL, MySQL, or ClickHouse databases in seconds.
+                        Link your PostgreSQL, MySQL, or ClickHouse databases in
+                        seconds.
                     </p>
                 </div>
-                <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10">
+                <div
+                    class="rounded-xl border border-border bg-card p-6 shadow-sm"
+                >
+                    <div
+                        class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10"
+                    >
                         <Bot class="h-5 w-5 text-indigo-500" />
                     </div>
                     <h3 class="mb-1 font-semibold">Configure Agents</h3>
                     <p class="text-sm text-muted-foreground">
-                        Set up AI agents with context about your schema and business rules.
+                        Set up AI agents with context about your schema and
+                        business rules.
                     </p>
                 </div>
-                <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
-                    <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500/10">
+                <div
+                    class="rounded-xl border border-border bg-card p-6 shadow-sm"
+                >
+                    <div
+                        class="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500/10"
+                    >
                         <MessageSquare class="h-5 w-5 text-cyan-500" />
                     </div>
                     <h3 class="mb-1 font-semibold">Chat with Data</h3>
                     <p class="text-sm text-muted-foreground">
-                        Ask questions in plain English and get instant, accurate answers.
+                        Ask questions in plain English and get instant, accurate
+                        answers.
                     </p>
                 </div>
             </div>
         </main>
 
         <!-- Footer -->
-        <footer class="border-t border-border px-6 py-6 text-center text-xs text-muted-foreground">
+        <footer
+            class="border-t border-border px-6 py-6 text-center text-xs text-muted-foreground"
+        >
             &copy; {{ new Date().getFullYear() }} LexaWell. All rights reserved.
         </footer>
     </div>

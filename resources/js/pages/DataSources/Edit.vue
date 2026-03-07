@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Loader2, Trash2, XCircle } from 'lucide-vue-next';
+import {
+    ArrowLeft,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    Loader2,
+    Trash2,
+    XCircle,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { Button } from '@/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
 import TableList from '@/components/data-sources/TableList.vue';
+import { Button } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -37,13 +49,19 @@ const config = props.dataSource.configuration ?? {};
 const name = ref(props.dataSource.name);
 const description = ref(props.dataSource.description ?? '');
 const aiContext = ref(props.dataSource.ai_context ?? '');
-const allowedTables = ref<string[] | null>(props.dataSource.allowed_tables ?? null);
+const allowedTables = ref<string[] | null>(
+    props.dataSource.allowed_tables ?? null,
+);
 const cachedTables = computed(() => {
     const tables = props.dataSource.schema_cache?.tables;
     if (!tables) return [];
     return Object.keys(tables).sort();
 });
-const hasConfiguration = computed(() => !!props.dataSource.configuration && Object.keys(props.dataSource.configuration).length > 0);
+const hasConfiguration = computed(
+    () =>
+        !!props.dataSource.configuration &&
+        Object.keys(props.dataSource.configuration).length > 0,
+);
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
@@ -70,7 +88,9 @@ const s3Url = ref(String(config.url ?? ''));
 
 // Test connection state
 const testingConnection = ref(false);
-const connectionResult = ref<{ success: boolean; message: string } | null>(null);
+const connectionResult = ref<{ success: boolean; message: string } | null>(
+    null,
+);
 
 // Connection summaries
 const dbConnectionSummary = computed(() => {
@@ -90,7 +110,10 @@ const s3ConnectionSummary = computed(() => {
     return `s3://${bucket}${prefix} (${region})${endpoint}`;
 });
 
-const hasRightColumn = computed(() => props.dataSource.type === 'database' || props.dataSource.type === 's3');
+const hasRightColumn = computed(
+    () =>
+        props.dataSource.type === 'database' || props.dataSource.type === 's3',
+);
 
 const currentConfiguration = computed<Record<string, unknown>>(() => {
     if (props.dataSource.type === 'database') {
@@ -129,7 +152,7 @@ async function testConnection() {
             credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json',
+                Accept: 'application/json',
                 ...getCsrfHeaders(),
             },
             body: JSON.stringify({
@@ -139,7 +162,10 @@ async function testConnection() {
         });
         connectionResult.value = await response.json();
     } catch {
-        connectionResult.value = { success: false, message: 'Network error. Please try again.' };
+        connectionResult.value = {
+            success: false,
+            message: 'Network error. Please try again.',
+        };
     } finally {
         testingConnection.value = false;
     }
@@ -155,23 +181,30 @@ function submit() {
     processing.value = true;
     errors.value = {};
 
-    const hasConfiguration = props.dataSource.type === 'database' || props.dataSource.type === 's3';
+    const hasConfiguration =
+        props.dataSource.type === 'database' || props.dataSource.type === 's3';
 
-    router.put(`/data-sources/${props.dataSource.id}`, {
-        name: name.value,
-        description: description.value || undefined,
-        ai_context: aiContext.value || undefined,
-        allowed_tables: allowedTables.value,
-        ...(hasConfiguration ? { configuration: currentConfiguration.value } : {}),
-    }, {
-        onError: (errs) => {
-            errors.value = errs;
-            processing.value = false;
+    router.put(
+        `/data-sources/${props.dataSource.id}`,
+        {
+            name: name.value,
+            description: description.value || undefined,
+            ai_context: aiContext.value || undefined,
+            allowed_tables: allowedTables.value,
+            ...(hasConfiguration
+                ? { configuration: currentConfiguration.value }
+                : {}),
         },
-        onFinish: () => {
-            processing.value = false;
+        {
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
         },
-    });
+    );
 }
 </script>
 
@@ -180,7 +213,10 @@ function submit() {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-6 p-4">
-            <div class="mx-auto w-full" :class="hasRightColumn ? 'max-w-5xl' : 'max-w-2xl'">
+            <div
+                class="mx-auto w-full"
+                :class="hasRightColumn ? 'max-w-5xl' : 'max-w-2xl'"
+            >
                 <div class="mb-6 flex items-center gap-4">
                     <Button variant="ghost" size="icon" as-child>
                         <Link href="/data-sources">
@@ -194,7 +230,12 @@ function submit() {
 
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
                     <!-- Left column (3/5) -->
-                    <div class="space-y-4" :class="hasRightColumn ? 'lg:col-span-3' : 'lg:col-span-5'">
+                    <div
+                        class="space-y-4"
+                        :class="
+                            hasRightColumn ? 'lg:col-span-3' : 'lg:col-span-5'
+                        "
+                    >
                         <div>
                             <Label for="name">Name</Label>
                             <Input
@@ -214,7 +255,9 @@ function submit() {
                         <div>
                             <Label for="description">
                                 Description
-                                <span class="text-muted-foreground">(optional)</span>
+                                <span class="text-muted-foreground"
+                                    >(optional)</span
+                                >
                             </Label>
                             <Input
                                 id="description"
@@ -231,11 +274,18 @@ function submit() {
                         </div>
 
                         <!-- AI Context -->
-                        <div v-if="dataSource.type === 'database' || dataSource.type === 's3'">
+                        <div
+                            v-if="
+                                dataSource.type === 'database' ||
+                                dataSource.type === 's3'
+                            "
+                        >
                             <div class="flex items-center justify-between">
                                 <Label for="ai-context">
                                     Help the AI understand your data
-                                    <span class="text-muted-foreground">(optional)</span>
+                                    <span class="text-muted-foreground"
+                                        >(optional)</span
+                                    >
                                 </Label>
                                 <ContextAssistant
                                     v-model="aiContext"
@@ -247,11 +297,12 @@ function submit() {
                                 id="ai-context"
                                 v-model="aiContext"
                                 rows="6"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground flex w-full rounded-md border px-3 py-2 text-sm shadow-xs mt-1.5 resize-y"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="Describe your tables, columns, relationships, and any domain-specific terminology. For example: 'The vins table stores vehicle identification numbers. created_at is when the record was added. The dealers table links to vins via dealer_id.'"
                             />
-                            <p class="text-muted-foreground mt-1.5 text-xs">
-                                This context helps the AI write accurate queries against your data.
+                            <p class="mt-1.5 text-xs text-muted-foreground">
+                                This context helps the AI write accurate queries
+                                against your data.
                             </p>
                             <p
                                 v-if="errors.ai_context"
@@ -265,40 +316,74 @@ function submit() {
                     <!-- Right column (2/5) - only for database/s3 -->
                     <div v-if="hasRightColumn" class="space-y-6 lg:col-span-2">
                         <!-- Database Connection (collapsible) -->
-                        <Collapsible v-if="dataSource.type === 'database'" v-model:open="dbConnectionOpen">
+                        <Collapsible
+                            v-if="dataSource.type === 'database'"
+                            v-model:open="dbConnectionOpen"
+                        >
                             <div class="rounded-lg border border-border">
-                                <CollapsibleTrigger class="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors">
+                                <CollapsibleTrigger
+                                    class="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/50"
+                                >
                                     <div class="space-y-1">
-                                        <h3 class="text-sm font-medium">Database Connection</h3>
-                                        <p v-if="!dbConnectionOpen" class="text-xs text-muted-foreground font-mono truncate max-w-[220px]">
+                                        <h3 class="text-sm font-medium">
+                                            Database Connection
+                                        </h3>
+                                        <p
+                                            v-if="!dbConnectionOpen"
+                                            class="max-w-[220px] truncate font-mono text-xs text-muted-foreground"
+                                        >
                                             {{ dbConnectionSummary }}
                                         </p>
                                     </div>
-                                    <ChevronDown v-if="dbConnectionOpen" class="size-4 shrink-0 text-muted-foreground" />
-                                    <ChevronRight v-else class="size-4 shrink-0 text-muted-foreground" />
+                                    <ChevronDown
+                                        v-if="dbConnectionOpen"
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                    />
+                                    <ChevronRight
+                                        v-else
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                    />
                                 </CollapsibleTrigger>
 
                                 <CollapsibleContent>
-                                    <div class="border-t border-border px-4 py-4">
-                                        <p class="text-muted-foreground mb-4 text-xs">
-                                            Update your database credentials. The connection will be re-tested on save.
+                                    <div
+                                        class="border-t border-border px-4 py-4"
+                                    >
+                                        <p
+                                            class="mb-4 text-xs text-muted-foreground"
+                                        >
+                                            Update your database credentials.
+                                            The connection will be re-tested on
+                                            save.
                                         </p>
 
                                         <div class="space-y-3">
                                             <div>
-                                                <Label for="db-driver" class="text-xs">Driver</Label>
+                                                <Label
+                                                    for="db-driver"
+                                                    class="text-xs"
+                                                    >Driver</Label
+                                                >
                                                 <select
                                                     id="db-driver"
                                                     v-model="dbDriver"
-                                                    class="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs mt-1"
+                                                    class="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs"
                                                 >
-                                                    <option value="mysql">MySQL</option>
-                                                    <option value="pgsql">PostgreSQL</option>
+                                                    <option value="mysql">
+                                                        MySQL
+                                                    </option>
+                                                    <option value="pgsql">
+                                                        PostgreSQL
+                                                    </option>
                                                 </select>
                                             </div>
 
                                             <div>
-                                                <Label for="db-host" class="text-xs">Host</Label>
+                                                <Label
+                                                    for="db-host"
+                                                    class="text-xs"
+                                                    >Host</Label
+                                                >
                                                 <Input
                                                     id="db-host"
                                                     v-model="dbHost"
@@ -308,7 +393,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="db-port" class="text-xs">Port</Label>
+                                                <Label
+                                                    for="db-port"
+                                                    class="text-xs"
+                                                    >Port</Label
+                                                >
                                                 <Input
                                                     id="db-port"
                                                     v-model="dbPort"
@@ -318,7 +407,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="db-database" class="text-xs">Database</Label>
+                                                <Label
+                                                    for="db-database"
+                                                    class="text-xs"
+                                                    >Database</Label
+                                                >
                                                 <Input
                                                     id="db-database"
                                                     v-model="dbDatabase"
@@ -328,7 +421,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="db-username" class="text-xs">Username</Label>
+                                                <Label
+                                                    for="db-username"
+                                                    class="text-xs"
+                                                    >Username</Label
+                                                >
                                                 <Input
                                                     id="db-username"
                                                     v-model="dbUsername"
@@ -338,7 +435,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="db-password" class="text-xs">Password</Label>
+                                                <Label
+                                                    for="db-password"
+                                                    class="text-xs"
+                                                    >Password</Label
+                                                >
                                                 <Input
                                                     id="db-password"
                                                     v-model="dbPassword"
@@ -352,18 +453,42 @@ function submit() {
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
-                                                    :disabled="testingConnection"
+                                                    :disabled="
+                                                        testingConnection
+                                                    "
                                                     @click="testConnection"
                                                 >
-                                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                                    <Loader2
+                                                        v-if="testingConnection"
+                                                        class="mr-2 size-4 animate-spin"
+                                                    />
                                                     Test Connection
                                                 </Button>
 
-                                                <div v-if="connectionResult" class="mt-2 flex items-center gap-2 text-sm">
-                                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                                    <XCircle v-else class="size-4 text-destructive" />
-                                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
-                                                        {{ connectionResult.message }}
+                                                <div
+                                                    v-if="connectionResult"
+                                                    class="mt-2 flex items-center gap-2 text-sm"
+                                                >
+                                                    <CheckCircle2
+                                                        v-if="
+                                                            connectionResult.success
+                                                        "
+                                                        class="size-4 text-green-500"
+                                                    />
+                                                    <XCircle
+                                                        v-else
+                                                        class="size-4 text-destructive"
+                                                    />
+                                                    <span
+                                                        :class="
+                                                            connectionResult.success
+                                                                ? 'text-green-500'
+                                                                : 'text-destructive'
+                                                        "
+                                                    >
+                                                        {{
+                                                            connectionResult.message
+                                                        }}
                                                     </span>
                                                 </div>
                                             </div>
@@ -374,28 +499,54 @@ function submit() {
                         </Collapsible>
 
                         <!-- S3 Connection (collapsible) -->
-                        <Collapsible v-if="dataSource.type === 's3'" v-model:open="s3ConnectionOpen">
+                        <Collapsible
+                            v-if="dataSource.type === 's3'"
+                            v-model:open="s3ConnectionOpen"
+                        >
                             <div class="rounded-lg border border-border">
-                                <CollapsibleTrigger class="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors">
+                                <CollapsibleTrigger
+                                    class="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-muted/50"
+                                >
                                     <div class="space-y-1">
-                                        <h3 class="text-sm font-medium">S3 Connection</h3>
-                                        <p v-if="!s3ConnectionOpen" class="text-xs text-muted-foreground font-mono truncate max-w-[220px]">
+                                        <h3 class="text-sm font-medium">
+                                            S3 Connection
+                                        </h3>
+                                        <p
+                                            v-if="!s3ConnectionOpen"
+                                            class="max-w-[220px] truncate font-mono text-xs text-muted-foreground"
+                                        >
                                             {{ s3ConnectionSummary }}
                                         </p>
                                     </div>
-                                    <ChevronDown v-if="s3ConnectionOpen" class="size-4 shrink-0 text-muted-foreground" />
-                                    <ChevronRight v-else class="size-4 shrink-0 text-muted-foreground" />
+                                    <ChevronDown
+                                        v-if="s3ConnectionOpen"
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                    />
+                                    <ChevronRight
+                                        v-else
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                    />
                                 </CollapsibleTrigger>
 
                                 <CollapsibleContent>
-                                    <div class="border-t border-border px-4 py-4">
-                                        <p class="text-muted-foreground mb-4 text-xs">
-                                            Update your S3 bucket credentials. The connection will be re-tested on save.
+                                    <div
+                                        class="border-t border-border px-4 py-4"
+                                    >
+                                        <p
+                                            class="mb-4 text-xs text-muted-foreground"
+                                        >
+                                            Update your S3 bucket credentials.
+                                            The connection will be re-tested on
+                                            save.
                                         </p>
 
                                         <div class="space-y-3">
                                             <div>
-                                                <Label for="s3-bucket" class="text-xs">Bucket</Label>
+                                                <Label
+                                                    for="s3-bucket"
+                                                    class="text-xs"
+                                                    >Bucket</Label
+                                                >
                                                 <Input
                                                     id="s3-bucket"
                                                     v-model="s3Bucket"
@@ -405,7 +556,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-region" class="text-xs">Region</Label>
+                                                <Label
+                                                    for="s3-region"
+                                                    class="text-xs"
+                                                    >Region</Label
+                                                >
                                                 <Input
                                                     id="s3-region"
                                                     v-model="s3Region"
@@ -415,7 +570,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-access-key" class="text-xs">Access Key</Label>
+                                                <Label
+                                                    for="s3-access-key"
+                                                    class="text-xs"
+                                                    >Access Key</Label
+                                                >
                                                 <Input
                                                     id="s3-access-key"
                                                     v-model="s3AccessKey"
@@ -425,7 +584,11 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-secret-key" class="text-xs">Secret Key</Label>
+                                                <Label
+                                                    for="s3-secret-key"
+                                                    class="text-xs"
+                                                    >Secret Key</Label
+                                                >
                                                 <Input
                                                     id="s3-secret-key"
                                                     v-model="s3SecretKey"
@@ -436,9 +599,15 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-endpoint" class="text-xs">
+                                                <Label
+                                                    for="s3-endpoint"
+                                                    class="text-xs"
+                                                >
                                                     Endpoint
-                                                    <span class="text-muted-foreground">(optional)</span>
+                                                    <span
+                                                        class="text-muted-foreground"
+                                                        >(optional)</span
+                                                    >
                                                 </Label>
                                                 <Input
                                                     id="s3-endpoint"
@@ -449,9 +618,15 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-url" class="text-xs">
+                                                <Label
+                                                    for="s3-url"
+                                                    class="text-xs"
+                                                >
                                                     URL
-                                                    <span class="text-muted-foreground">(optional)</span>
+                                                    <span
+                                                        class="text-muted-foreground"
+                                                        >(optional)</span
+                                                    >
                                                 </Label>
                                                 <Input
                                                     id="s3-url"
@@ -462,9 +637,15 @@ function submit() {
                                             </div>
 
                                             <div>
-                                                <Label for="s3-prefix" class="text-xs">
+                                                <Label
+                                                    for="s3-prefix"
+                                                    class="text-xs"
+                                                >
                                                     Prefix
-                                                    <span class="text-muted-foreground">(optional)</span>
+                                                    <span
+                                                        class="text-muted-foreground"
+                                                        >(optional)</span
+                                                    >
                                                 </Label>
                                                 <Input
                                                     id="s3-prefix"
@@ -478,18 +659,42 @@ function submit() {
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
-                                                    :disabled="testingConnection"
+                                                    :disabled="
+                                                        testingConnection
+                                                    "
                                                     @click="testConnection"
                                                 >
-                                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                                    <Loader2
+                                                        v-if="testingConnection"
+                                                        class="mr-2 size-4 animate-spin"
+                                                    />
                                                     Test Connection
                                                 </Button>
 
-                                                <div v-if="connectionResult" class="mt-2 flex items-center gap-2 text-sm">
-                                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                                    <XCircle v-else class="size-4 text-destructive" />
-                                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
-                                                        {{ connectionResult.message }}
+                                                <div
+                                                    v-if="connectionResult"
+                                                    class="mt-2 flex items-center gap-2 text-sm"
+                                                >
+                                                    <CheckCircle2
+                                                        v-if="
+                                                            connectionResult.success
+                                                        "
+                                                        class="size-4 text-green-500"
+                                                    />
+                                                    <XCircle
+                                                        v-else
+                                                        class="size-4 text-destructive"
+                                                    />
+                                                    <span
+                                                        :class="
+                                                            connectionResult.success
+                                                                ? 'text-green-500'
+                                                                : 'text-destructive'
+                                                        "
+                                                    >
+                                                        {{
+                                                            connectionResult.message
+                                                        }}
                                                     </span>
                                                 </div>
                                             </div>
@@ -500,7 +705,13 @@ function submit() {
                         </Collapsible>
 
                         <!-- Table List (database only, when connection exists) -->
-                        <div v-if="dataSource.type === 'database' && hasConfiguration" class="rounded-lg border border-border px-4 py-4">
+                        <div
+                            v-if="
+                                dataSource.type === 'database' &&
+                                hasConfiguration
+                            "
+                            class="rounded-lg border border-border px-4 py-4"
+                        >
                             <TableList
                                 v-model="allowedTables"
                                 :data-source-id="dataSource.id"
@@ -517,9 +728,7 @@ function submit() {
                         Delete
                     </Button>
                     <Button variant="outline" as-child>
-                        <Link href="/data-sources">
-                            Cancel
-                        </Link>
+                        <Link href="/data-sources"> Cancel </Link>
                     </Button>
                     <Button
                         :disabled="!name.trim() || processing"

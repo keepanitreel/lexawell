@@ -10,6 +10,7 @@ use App\Models\TaskGroup;
 use App\Services\Security\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,7 +72,7 @@ class TaskGroupController extends Controller
 
     public function show(TaskGroup $taskGroup): Response
     {
-        $this->authorize('view', $taskGroup);
+        Gate::authorize('view', $taskGroup);
 
         $taskGroup->load(['agents:id,name,icon,description', 'user:id,name']);
 
@@ -80,9 +81,22 @@ class TaskGroupController extends Controller
         ]);
     }
 
+    public function edit(TaskGroup $taskGroup): Response
+    {
+        Gate::authorize('update', $taskGroup);
+
+        $taskGroup->load('agents:id,name,icon,description');
+        $agents = Agent::where('is_active', true)->get(['id', 'name', 'icon', 'description']);
+
+        return Inertia::render('TaskGroups/Edit', [
+            'taskGroup' => $taskGroup,
+            'agents' => $agents,
+        ]);
+    }
+
     public function update(UpdateTaskGroupRequest $request, TaskGroup $taskGroup): RedirectResponse
     {
-        $this->authorize('update', $taskGroup);
+        Gate::authorize('update', $taskGroup);
 
         $taskGroup->update([
             'name' => $request->validated('name'),
@@ -111,7 +125,7 @@ class TaskGroupController extends Controller
 
     public function destroy(TaskGroup $taskGroup): RedirectResponse
     {
-        $this->authorize('delete', $taskGroup);
+        Gate::authorize('delete', $taskGroup);
 
         app(AuditService::class)->logDeleted($taskGroup, 'task_group.deleted');
 
@@ -123,7 +137,7 @@ class TaskGroupController extends Controller
 
     public function start(TaskGroup $taskGroup): RedirectResponse
     {
-        $this->authorize('view', $taskGroup);
+        Gate::authorize('view', $taskGroup);
 
         $firstAgent = $taskGroup->agents()->first();
 

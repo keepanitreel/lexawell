@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Database, Loader2, Send, Sparkles } from 'lucide-vue-next';
 import { nextTick, ref, watch } from 'vue';
+import DataSourceContextController from '@/actions/App/Http/Controllers/DataSourceContextController';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -9,7 +10,6 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import DataSourceContextController from '@/actions/App/Http/Controllers/DataSourceContextController';
 import { getCsrfHeaders } from '@/lib/utils';
 
 type ChatMessage = {
@@ -41,17 +41,21 @@ const textarea = ref<HTMLTextAreaElement | null>(null);
 function scrollToBottom() {
     nextTick(() => {
         if (messagesContainer.value) {
-            messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+            messagesContainer.value.scrollTop =
+                messagesContainer.value.scrollHeight;
         }
     });
 }
 
 watch(open, (isOpen) => {
     if (isOpen && messages.value.length === 0) {
-        sendToApi([{
-            role: 'user',
-            content: 'Please analyze my data source and suggest a context description.',
-        }]);
+        sendToApi([
+            {
+                role: 'user',
+                content:
+                    'Please analyze my data source and suggest a context description.',
+            },
+        ]);
     }
 });
 
@@ -72,7 +76,7 @@ async function sendToApi(chatMessages: ChatMessage[]) {
             credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'text/event-stream',
+                Accept: 'text/event-stream',
                 'X-Requested-With': 'XMLHttpRequest',
                 ...getCsrfHeaders(),
             },
@@ -87,7 +91,10 @@ async function sendToApi(chatMessages: ChatMessage[]) {
 
         if (!response.ok) {
             const body = await response.json().catch(() => null);
-            throw new Error(body?.message || `HTTP ${response.status}: ${response.statusText}`);
+            throw new Error(
+                body?.message ||
+                    `HTTP ${response.status}: ${response.statusText}`,
+            );
         }
 
         const reader = response.body?.getReader();
@@ -117,11 +124,18 @@ async function sendToApi(chatMessages: ChatMessage[]) {
                         messages.value = [...messages.value];
                         scrollToBottom();
                     } else if (event.type === 'tool_call') {
-                        toolActivity.value = event.tool === 'sql_query' ? 'Running SQL query...' : `Using ${event.tool}...`;
+                        toolActivity.value =
+                            event.tool === 'sql_query'
+                                ? 'Running SQL query...'
+                                : `Using ${event.tool}...`;
                         scrollToBottom();
                     } else if (event.type === 'tool_result') {
                         toolActivity.value = null;
-                        messages.value.push({ role: 'tool', content: event.result, toolName: event.tool });
+                        messages.value.push({
+                            role: 'tool',
+                            content: event.result,
+                            toolName: event.tool,
+                        });
                         // Start a new assistant message for the next response
                         assistantMessage = { role: 'assistant', content: '' };
                         messages.value.push(assistantMessage);
@@ -175,7 +189,8 @@ function handleKeydown(event: KeyboardEvent) {
 function autoResize() {
     if (!textarea.value) return;
     textarea.value.style.height = 'auto';
-    textarea.value.style.height = Math.min(textarea.value.scrollHeight, 120) + 'px';
+    textarea.value.style.height =
+        Math.min(textarea.value.scrollHeight, 120) + 'px';
 }
 
 function extractContextBlock(content: string): string | null {
@@ -220,20 +235,31 @@ function hasContextBlock(content: string): boolean {
             </SheetHeader>
 
             <!-- Messages -->
-            <div
-                ref="messagesContainer"
-                class="flex-1 overflow-y-auto px-1"
-            >
+            <div ref="messagesContainer" class="flex-1 overflow-y-auto px-1">
                 <div class="space-y-3 py-4">
                     <template v-for="(msg, index) in messages" :key="index">
                         <!-- Tool result message -->
-                        <div v-if="msg.role === 'tool'" class="flex justify-start">
-                            <div class="max-w-[85%] rounded-lg border border-border bg-background px-3 py-2 text-xs">
-                                <div class="mb-1 flex items-center gap-1.5 font-medium text-muted-foreground">
+                        <div
+                            v-if="msg.role === 'tool'"
+                            class="flex justify-start"
+                        >
+                            <div
+                                class="max-w-[85%] rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                            >
+                                <div
+                                    class="mb-1 flex items-center gap-1.5 font-medium text-muted-foreground"
+                                >
                                     <Database class="size-3" />
-                                    {{ msg.toolName === 'sql_query' ? 'Query Result' : msg.toolName }}
+                                    {{
+                                        msg.toolName === 'sql_query'
+                                            ? 'Query Result'
+                                            : msg.toolName
+                                    }}
                                 </div>
-                                <pre class="max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-foreground">{{ msg.content }}</pre>
+                                <pre
+                                    class="max-h-32 overflow-auto font-mono text-[11px] whitespace-pre-wrap text-foreground"
+                                    >{{ msg.content }}</pre
+                                >
                             </div>
                         </div>
 
@@ -241,7 +267,11 @@ function hasContextBlock(content: string): boolean {
                         <div
                             v-else
                             class="flex"
-                            :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
+                            :class="
+                                msg.role === 'user'
+                                    ? 'justify-end'
+                                    : 'justify-start'
+                            "
                         >
                             <div
                                 class="max-w-[85%] rounded-lg px-3 py-2 text-sm"
@@ -251,10 +281,16 @@ function hasContextBlock(content: string): boolean {
                                         : 'bg-muted text-foreground'
                                 "
                             >
-                                <div class="whitespace-pre-wrap">{{ msg.content }}</div>
+                                <div class="whitespace-pre-wrap">
+                                    {{ msg.content }}
+                                </div>
 
                                 <Button
-                                    v-if="msg.role === 'assistant' && hasContextBlock(msg.content) && !isStreaming"
+                                    v-if="
+                                        msg.role === 'assistant' &&
+                                        hasContextBlock(msg.content) &&
+                                        !isStreaming
+                                    "
                                     size="sm"
                                     class="mt-2"
                                     @click="applyContext(msg.content)"
@@ -267,15 +303,26 @@ function hasContextBlock(content: string): boolean {
 
                     <!-- Tool activity indicator -->
                     <div v-if="toolActivity" class="flex justify-start">
-                        <div class="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                        <div
+                            class="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"
+                        >
                             <Loader2 class="size-3 animate-spin" />
                             {{ toolActivity }}
                         </div>
                     </div>
 
                     <!-- Thinking indicator -->
-                    <div v-if="isStreaming && !toolActivity && messages[messages.length - 1]?.content === ''" class="flex justify-start">
-                        <div class="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                    <div
+                        v-if="
+                            isStreaming &&
+                            !toolActivity &&
+                            messages[messages.length - 1]?.content === ''
+                        "
+                        class="flex justify-start"
+                    >
+                        <div
+                            class="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground"
+                        >
                             <Loader2 class="size-3.5 animate-spin" />
                             Thinking...
                         </div>
@@ -285,7 +332,9 @@ function hasContextBlock(content: string): boolean {
 
             <!-- Error -->
             <div v-if="error" class="px-1 pb-2">
-                <p class="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <p
+                    class="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
                     {{ error }}
                 </p>
             </div>
@@ -299,7 +348,7 @@ function hasContextBlock(content: string): boolean {
                         rows="1"
                         :disabled="isStreaming"
                         placeholder="Describe your data or ask a question..."
-                        class="max-h-[120px] min-h-[36px] flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
+                        class="max-h-[120px] min-h-[36px] flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
                         @input="autoResize"
                         @keydown="handleKeydown"
                     />
@@ -312,7 +361,10 @@ function hasContextBlock(content: string): boolean {
                     </Button>
                 </div>
                 <p class="mt-1.5 px-1 text-[10px] text-muted-foreground">
-                    <kbd class="rounded border border-border px-1 py-0.5">Enter</kbd> to send
+                    <kbd class="rounded border border-border px-1 py-0.5"
+                        >Enter</kbd
+                    >
+                    to send
                 </p>
             </div>
         </SheetContent>

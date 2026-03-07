@@ -4,7 +4,7 @@ import AgentSelector from '@/components/chat/AgentSelector.vue';
 import ChatSidebar from '@/components/chat/ChatSidebar.vue';
 import ChatLayout from '@/layouts/ChatLayout.vue';
 
-const props = defineProps<{
+defineProps<{
     conversations: Array<{
         id: number;
         title: string;
@@ -21,7 +21,6 @@ const props = defineProps<{
         description: string;
     }>;
 }>();
-
 </script>
 
 <template>

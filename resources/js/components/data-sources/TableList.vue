@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Database, RefreshCw } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Database, Loader2, RefreshCw } from 'lucide-vue-next';
 import { getCsrfHeaders } from '@/lib/utils';
 
 const props = defineProps<{
@@ -18,7 +18,9 @@ const tables = ref<string[]>(props.initialTables);
 const refreshing = ref(false);
 const error = ref<string | null>(null);
 
-const allAllowed = computed(() => props.modelValue === null || props.modelValue === undefined);
+const allAllowed = computed(
+    () => props.modelValue === null || props.modelValue === undefined,
+);
 
 const allowedCount = computed(() => {
     if (allAllowed.value) return tables.value.length;
@@ -34,12 +36,12 @@ function isAllowed(table: string): boolean {
 
 function toggleTable(table: string) {
     if (allAllowed.value) {
-        const newList = tables.value.filter(t => t !== table);
+        const newList = tables.value.filter((t) => t !== table);
         emit('update:modelValue', newList);
     } else {
         const current = props.modelValue ?? [];
         if (current.includes(table)) {
-            const newList = current.filter(t => t !== table);
+            const newList = current.filter((t) => t !== table);
             emit('update:modelValue', newList);
         } else {
             const newList = [...current, table];
@@ -65,14 +67,17 @@ async function refresh() {
     error.value = null;
 
     try {
-        const response = await fetch(`/data-sources/${props.dataSourceId}/tables/refresh`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                ...getCsrfHeaders(),
+        const response = await fetch(
+            `/data-sources/${props.dataSourceId}/tables/refresh`,
+            {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    ...getCsrfHeaders(),
+                },
             },
-        });
+        );
         const data = await response.json();
         tables.value = data.tables ?? [];
         if (data.error) {
@@ -95,17 +100,31 @@ async function refresh() {
             </div>
             <button
                 type="button"
-                class="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                class="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 :disabled="refreshing"
                 @click="refresh"
             >
-                <RefreshCw class="size-3.5" :class="{ 'animate-spin': refreshing }" />
-                {{ refreshing ? (tables.length ? 'Refreshing...' : 'Loading...') : (tables.length ? 'Refresh' : 'Load') }}
+                <RefreshCw
+                    class="size-3.5"
+                    :class="{ 'animate-spin': refreshing }"
+                />
+                {{
+                    refreshing
+                        ? tables.length
+                            ? 'Refreshing...'
+                            : 'Loading...'
+                        : tables.length
+                          ? 'Refresh'
+                          : 'Load'
+                }}
             </button>
         </div>
 
         <!-- Error -->
-        <div v-if="error" class="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+        <div
+            v-if="error"
+            class="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+        >
             {{ error }}
         </div>
 
@@ -114,24 +133,30 @@ async function refresh() {
             <!-- Summary & actions -->
             <div class="flex items-center justify-between">
                 <p class="text-xs text-muted-foreground">
-                    {{ tables.length }} {{ tables.length === 1 ? 'table' : 'tables' }} found
+                    {{ tables.length }}
+                    {{ tables.length === 1 ? 'table' : 'tables' }} found
                     <template v-if="blockedCount > 0">
-                        <span class="text-amber-600 dark:text-amber-400">&middot; {{ blockedCount }} blocked</span>
+                        <span class="text-amber-600 dark:text-amber-400"
+                            >&middot; {{ blockedCount }} blocked</span
+                        >
                     </template>
                 </p>
                 <div class="flex gap-2">
                     <button
                         type="button"
-                        class="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                        :class="{ 'text-foreground font-medium': allAllowed }"
+                        class="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        :class="{ 'font-medium text-foreground': allAllowed }"
                         @click="selectAll"
                     >
                         All on
                     </button>
                     <button
                         type="button"
-                        class="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                        :class="{ 'text-foreground font-medium': !allAllowed && allowedCount === 0 }"
+                        class="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        :class="{
+                            'font-medium text-foreground':
+                                !allAllowed && allowedCount === 0,
+                        }"
                         @click="deselectAll"
                     >
                         All off
@@ -140,26 +165,32 @@ async function refresh() {
             </div>
 
             <!-- Table items -->
-            <div class="max-h-64 overflow-y-auto rounded-md border border-border">
+            <div
+                class="max-h-64 overflow-y-auto rounded-md border border-border"
+            >
                 <div
                     v-for="table in tables"
                     :key="table"
-                    class="flex items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0 cursor-pointer hover:bg-muted/50 transition-colors"
+                    class="flex cursor-pointer items-center gap-2.5 border-b border-border px-3 py-2 transition-colors last:border-b-0 hover:bg-muted/50"
                     @click="toggleTable(table)"
                 >
                     <Checkbox
                         :checked="isAllowed(table)"
-                        :class="isAllowed(table)
-                            ? 'data-[state=checked]:bg-green-600 data-[state=checked]:border-green-600'
-                            : ''"
+                        :class="
+                            isAllowed(table)
+                                ? 'data-[state=checked]:border-green-600 data-[state=checked]:bg-green-600'
+                                : ''
+                        "
                         @click.stop
                         @update:checked="toggleTable(table)"
                     />
                     <span
-                        class="text-xs font-mono select-none"
-                        :class="isAllowed(table)
-                            ? 'text-foreground'
-                            : 'text-amber-600 dark:text-amber-400 line-through'"
+                        class="font-mono text-xs select-none"
+                        :class="
+                            isAllowed(table)
+                                ? 'text-foreground'
+                                : 'text-amber-600 line-through dark:text-amber-400'
+                        "
                     >
                         {{ table }}
                     </span>
@@ -178,7 +209,7 @@ async function refresh() {
         </template>
 
         <!-- No tables yet -->
-        <p v-else-if="!error" class="text-xs text-muted-foreground py-2">
+        <p v-else-if="!error" class="py-2 text-xs text-muted-foreground">
             Click Load to fetch tables from the database.
         </p>
     </div>
