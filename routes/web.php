@@ -7,6 +7,10 @@ use App\Http\Controllers\DataSourceController;
 use App\Http\Controllers\DataSourceTableController;
 use App\Http\Controllers\TaskGroupController;
 use App\Http\Controllers\TestConnectionController;
+use App\Models\Agent;
+use App\Models\Conversation;
+use App\Models\DataSource;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
@@ -19,7 +23,19 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
-        return Inertia::render('Dashboard');
+        return Inertia::render('Dashboard', [
+            'stats' => [
+                'agents' => Agent::count(),
+                'dataSources' => DataSource::count(),
+                'conversations' => Conversation::where('user_id', Auth::id())->count(),
+            ],
+            'recentConversations' => Conversation::query()
+                ->where('user_id', Auth::id())
+                ->with('agent:id,name,icon')
+                ->latest()
+                ->limit(5)
+                ->get(['id', 'title', 'status', 'agent_id', 'updated_at']),
+        ]);
     })->name('dashboard');
 
     Route::post('data-sources/test-connection', TestConnectionController::class)
