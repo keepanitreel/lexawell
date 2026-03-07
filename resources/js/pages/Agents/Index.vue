@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Bot, Plus, Trash2 } from 'lucide-vue-next';
+import {
+    create as agentsCreate,
+    edit as agentsEdit,
+    destroy as agentsDestroy,
+} from '@/actions/App/Http/Controllers/AgentController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,7 +14,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { create as agentsCreate, edit as agentsEdit, destroy as agentsDestroy } from '@/actions/App/Http/Controllers/AgentController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -25,9 +29,7 @@ defineProps<{
     agents: Agent[];
 }>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Agents', href: '/agents' },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agents', href: '/agents' }];
 
 function deleteAgent(agent: Agent) {
     if (confirm(`Are you sure you want to delete "${agent.name}"?`)) {
@@ -44,7 +46,7 @@ function deleteAgent(agent: Agent) {
             <div class="flex items-center justify-between">
                 <div>
                     <h1 class="text-2xl font-semibold">Agents</h1>
-                    <p class="text-muted-foreground text-sm">
+                    <p class="text-sm text-muted-foreground">
                         Configure AI agents with custom prompts and tools.
                     </p>
                 </div>
@@ -60,11 +62,12 @@ function deleteAgent(agent: Agent) {
                 v-if="agents.length === 0"
                 class="flex flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border py-16"
             >
-                <Bot class="text-muted-foreground size-12" />
+                <Bot class="size-12 text-muted-foreground" />
                 <div class="text-center">
                     <h3 class="text-lg font-medium">No agents yet</h3>
-                    <p class="text-muted-foreground mt-1 text-sm">
-                        Create your first agent to start chatting with your data.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Create your first agent to start chatting with your
+                        data.
                     </p>
                 </div>
                 <Button as-child>
@@ -75,19 +78,20 @@ function deleteAgent(agent: Agent) {
                 </Button>
             </div>
 
-            <div
-                v-else
-                class="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-            >
+            <div v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <Card
                     v-for="agent in agents"
                     :key="agent.id"
                     class="group transition-colors hover:border-primary/30"
                 >
-                    <CardHeader class="flex flex-row items-start justify-between space-y-0">
+                    <CardHeader
+                        class="flex flex-row items-start justify-between space-y-0"
+                    >
                         <div class="flex items-center gap-3">
-                            <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
-                                <Bot class="text-muted-foreground size-5" />
+                            <div
+                                class="flex size-10 items-center justify-center rounded-lg bg-muted"
+                            >
+                                <Bot class="size-5 text-muted-foreground" />
                             </div>
                             <div>
                                 <CardTitle class="text-base">
@@ -108,7 +112,7 @@ function deleteAgent(agent: Agent) {
                                 inactive
                             </Badge>
                             <button
-                                class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                                class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
                                 @click="deleteAgent(agent)"
                             >
                                 <Trash2 class="size-4" />

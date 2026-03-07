@@ -2,11 +2,14 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
+import {
+    store as taskGroupsStore,
+    index as taskGroupsIndex,
+} from '@/actions/App/Http/Controllers/TaskGroupController';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { store as taskGroupsStore, index as taskGroupsIndex } from '@/actions/App/Http/Controllers/TaskGroupController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -17,7 +20,7 @@ interface Agent {
     description: string;
 }
 
-const props = defineProps<{
+defineProps<{
     agents: Agent[];
 }>();
 
@@ -38,15 +41,30 @@ const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
 const iconOptions = [
-    'Layers', 'Bot', 'Brain', 'BookOpen', 'Database', 'FileSearch',
-    'Search', 'MessageSquare', 'Sparkles', 'Zap', 'Globe',
-    'Code', 'FileText', 'BarChart', 'Shield', 'Lightbulb',
+    'Layers',
+    'Bot',
+    'Brain',
+    'BookOpen',
+    'Database',
+    'FileSearch',
+    'Search',
+    'MessageSquare',
+    'Sparkles',
+    'Zap',
+    'Globe',
+    'Code',
+    'FileText',
+    'BarChart',
+    'Shield',
+    'Lightbulb',
 ];
 
 const canSubmit = computed(() => {
-    return name.value.trim().length > 0
-        && orchestratorPrompt.value.trim().length > 0
-        && Object.values(selectedAgents.value).some(Boolean);
+    return (
+        name.value.trim().length > 0 &&
+        orchestratorPrompt.value.trim().length > 0 &&
+        Object.values(selectedAgents.value).some(Boolean)
+    );
 });
 
 function toggleAgent(agentId: number) {
@@ -64,22 +82,26 @@ function submit() {
             role_description: roleDescriptions.value[Number(id)] || null,
         }));
 
-    router.post(taskGroupsStore.url(), {
-        name: name.value,
-        description: description.value || null,
-        orchestrator_prompt: orchestratorPrompt.value,
-        icon: icon.value,
-        is_shared: isShared.value,
-        agents,
-    }, {
-        onError: (errs) => {
-            errors.value = errs;
-            processing.value = false;
+    router.post(
+        taskGroupsStore.url(),
+        {
+            name: name.value,
+            description: description.value || null,
+            orchestrator_prompt: orchestratorPrompt.value,
+            icon: icon.value,
+            is_shared: isShared.value,
+            agents,
         },
-        onFinish: () => {
-            processing.value = false;
+        {
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
         },
-    });
+    );
 }
 </script>
 
@@ -96,9 +118,12 @@ function submit() {
                         </a>
                     </Button>
                     <div>
-                        <h1 class="text-2xl font-semibold">Create Task Group</h1>
-                        <p class="text-muted-foreground mt-1 text-sm">
-                            Define a multi-agent workflow with an orchestrator prompt.
+                        <h1 class="text-2xl font-semibold">
+                            Create Task Group
+                        </h1>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Define a multi-agent workflow with an orchestrator
+                            prompt.
                         </p>
                     </div>
                 </div>
@@ -114,7 +139,10 @@ function submit() {
                             placeholder="e.g. Research & Analysis Team"
                             class="mt-1.5"
                         />
-                        <p v-if="errors.name" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.name"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.name }}
                         </p>
                     </div>
@@ -124,9 +152,13 @@ function submit() {
                         <select
                             id="icon"
                             v-model="icon"
-                            class="border-input bg-background text-foreground mt-1.5 flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs"
+                            class="mt-1.5 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs"
                         >
-                            <option v-for="opt in iconOptions" :key="opt" :value="opt">
+                            <option
+                                v-for="opt in iconOptions"
+                                :key="opt"
+                                :value="opt"
+                            >
                                 {{ opt }}
                             </option>
                         </select>
@@ -139,9 +171,12 @@ function submit() {
                             v-model="description"
                             rows="2"
                             placeholder="Brief description of this task group..."
-                            class="border-input bg-background text-foreground mt-1.5 flex w-full rounded-md border px-3 py-2 text-sm shadow-xs"
+                            class="mt-1.5 flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs"
                         />
-                        <p v-if="errors.description" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.description"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.description }}
                         </p>
                     </div>
@@ -165,9 +200,12 @@ function submit() {
                             v-model="orchestratorPrompt"
                             rows="6"
                             placeholder="Describe how the orchestrator should coordinate the agents..."
-                            class="border-input bg-background text-foreground mt-1.5 flex w-full rounded-md border px-3 py-2 text-sm shadow-xs"
+                            class="mt-1.5 flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs"
                         />
-                        <p v-if="errors.orchestrator_prompt" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.orchestrator_prompt"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.orchestrator_prompt }}
                         </p>
                     </div>
@@ -175,18 +213,32 @@ function submit() {
 
                 <section class="space-y-4">
                     <h2 class="text-lg font-medium">Agents</h2>
-                    <p class="text-muted-foreground text-sm">Select agents to include in this task group.</p>
-                    <p v-if="errors.agents" class="text-sm text-destructive">{{ errors.agents }}</p>
+                    <p class="text-sm text-muted-foreground">
+                        Select agents to include in this task group.
+                    </p>
+                    <p v-if="errors.agents" class="text-sm text-destructive">
+                        {{ errors.agents }}
+                    </p>
 
-                    <div v-for="agent in agents" :key="agent.id" class="flex items-start gap-3 rounded-lg border p-3">
+                    <div
+                        v-for="agent in agents"
+                        :key="agent.id"
+                        class="flex items-start gap-3 rounded-lg border p-3"
+                    >
                         <Checkbox
                             :id="`agent-${agent.id}`"
                             :model-value="!!selectedAgents[agent.id]"
                             @update:model-value="toggleAgent(agent.id)"
                         />
                         <div class="flex-1 space-y-2">
-                            <Label :for="`agent-${agent.id}`" class="font-medium">{{ agent.name }}</Label>
-                            <p class="text-muted-foreground text-xs">{{ agent.description }}</p>
+                            <Label
+                                :for="`agent-${agent.id}`"
+                                class="font-medium"
+                                >{{ agent.name }}</Label
+                            >
+                            <p class="text-xs text-muted-foreground">
+                                {{ agent.description }}
+                            </p>
                             <div v-if="selectedAgents[agent.id]">
                                 <Input
                                     v-model="roleDescriptions[agent.id]"
@@ -202,7 +254,10 @@ function submit() {
                     <Button variant="outline" as-child>
                         <a :href="taskGroupsIndex.url()">Cancel</a>
                     </Button>
-                    <Button :disabled="!canSubmit || processing" @click="submit">
+                    <Button
+                        :disabled="!canSubmit || processing"
+                        @click="submit"
+                    >
                         {{ processing ? 'Creating...' : 'Create Task Group' }}
                     </Button>
                 </div>
@@ -210,4 +265,3 @@ function submit() {
         </div>
     </AppLayout>
 </template>
-

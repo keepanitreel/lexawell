@@ -2,11 +2,15 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
+import {
+    update as taskGroupsUpdate,
+    index as taskGroupsIndex,
+    destroy as taskGroupsDestroy,
+} from '@/actions/App/Http/Controllers/TaskGroupController';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { update as taskGroupsUpdate, index as taskGroupsIndex, destroy as taskGroupsDestroy } from '@/actions/App/Http/Controllers/TaskGroupController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -63,15 +67,30 @@ const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
 const iconOptions = [
-    'Layers', 'Bot', 'Brain', 'BookOpen', 'Database', 'FileSearch',
-    'Search', 'MessageSquare', 'Sparkles', 'Zap', 'Globe',
-    'Code', 'FileText', 'BarChart', 'Shield', 'Lightbulb',
+    'Layers',
+    'Bot',
+    'Brain',
+    'BookOpen',
+    'Database',
+    'FileSearch',
+    'Search',
+    'MessageSquare',
+    'Sparkles',
+    'Zap',
+    'Globe',
+    'Code',
+    'FileText',
+    'BarChart',
+    'Shield',
+    'Lightbulb',
 ];
 
 const canSubmit = computed(() => {
-    return name.value.trim().length > 0
-        && orchestratorPrompt.value.trim().length > 0
-        && Object.values(selectedAgents.value).some(Boolean);
+    return (
+        name.value.trim().length > 0 &&
+        orchestratorPrompt.value.trim().length > 0 &&
+        Object.values(selectedAgents.value).some(Boolean)
+    );
 });
 
 function toggleAgent(agentId: number) {
@@ -89,22 +108,26 @@ function submit() {
             role_description: roleDescriptions.value[Number(id)] || null,
         }));
 
-    router.put(taskGroupsUpdate.url(props.taskGroup.id), {
-        name: name.value,
-        description: description.value || null,
-        orchestrator_prompt: orchestratorPrompt.value,
-        icon: icon.value,
-        is_shared: isShared.value,
-        agents,
-    }, {
-        onError: (errs) => {
-            errors.value = errs;
-            processing.value = false;
+    router.put(
+        taskGroupsUpdate.url(props.taskGroup.id),
+        {
+            name: name.value,
+            description: description.value || null,
+            orchestrator_prompt: orchestratorPrompt.value,
+            icon: icon.value,
+            is_shared: isShared.value,
+            agents,
         },
-        onFinish: () => {
-            processing.value = false;
+        {
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
         },
-    });
+    );
 }
 
 function deleteTaskGroup() {
@@ -128,13 +151,20 @@ function deleteTaskGroup() {
                             </a>
                         </Button>
                         <div>
-                            <h1 class="text-2xl font-semibold">Edit Task Group</h1>
-                            <p class="text-muted-foreground mt-1 text-sm">
-                                Update this task group's configuration and agents.
+                            <h1 class="text-2xl font-semibold">
+                                Edit Task Group
+                            </h1>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Update this task group's configuration and
+                                agents.
                             </p>
                         </div>
                     </div>
-                    <Button variant="destructive" size="sm" @click="deleteTaskGroup">
+                    <Button
+                        variant="destructive"
+                        size="sm"
+                        @click="deleteTaskGroup"
+                    >
                         Delete
                     </Button>
                 </div>
@@ -150,7 +180,12 @@ function deleteTaskGroup() {
                             placeholder="e.g. Research & Analysis Team"
                             class="mt-1.5"
                         />
-                        <p v-if="errors.name" class="mt-1 text-sm text-destructive">{{ errors.name }}</p>
+                        <p
+                            v-if="errors.name"
+                            class="mt-1 text-sm text-destructive"
+                        >
+                            {{ errors.name }}
+                        </p>
                     </div>
 
                     <div>
@@ -158,9 +193,15 @@ function deleteTaskGroup() {
                         <select
                             id="icon"
                             v-model="icon"
-                            class="border-input bg-background text-foreground mt-1.5 flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs"
+                            class="mt-1.5 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs"
                         >
-                            <option v-for="opt in iconOptions" :key="opt" :value="opt">{{ opt }}</option>
+                            <option
+                                v-for="opt in iconOptions"
+                                :key="opt"
+                                :value="opt"
+                            >
+                                {{ opt }}
+                            </option>
                         </select>
                     </div>
 
@@ -171,9 +212,14 @@ function deleteTaskGroup() {
                             v-model="description"
                             rows="2"
                             placeholder="Brief description of this task group..."
-                            class="border-input bg-background text-foreground mt-1.5 flex w-full rounded-md border px-3 py-2 text-sm shadow-xs"
+                            class="mt-1.5 flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs"
                         />
-                        <p v-if="errors.description" class="mt-1 text-sm text-destructive">{{ errors.description }}</p>
+                        <p
+                            v-if="errors.description"
+                            class="mt-1 text-sm text-destructive"
+                        >
+                            {{ errors.description }}
+                        </p>
                     </div>
 
                     <div class="flex items-center gap-2">
@@ -195,26 +241,45 @@ function deleteTaskGroup() {
                             v-model="orchestratorPrompt"
                             rows="6"
                             placeholder="Describe how the orchestrator should coordinate the agents..."
-                            class="border-input bg-background text-foreground mt-1.5 flex w-full rounded-md border px-3 py-2 text-sm shadow-xs"
+                            class="mt-1.5 flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs"
                         />
-                        <p v-if="errors.orchestrator_prompt" class="mt-1 text-sm text-destructive">{{ errors.orchestrator_prompt }}</p>
+                        <p
+                            v-if="errors.orchestrator_prompt"
+                            class="mt-1 text-sm text-destructive"
+                        >
+                            {{ errors.orchestrator_prompt }}
+                        </p>
                     </div>
                 </section>
 
                 <section class="space-y-4">
                     <h2 class="text-lg font-medium">Agents</h2>
-                    <p class="text-muted-foreground text-sm">Select agents to include in this task group.</p>
-                    <p v-if="errors.agents" class="text-sm text-destructive">{{ errors.agents }}</p>
+                    <p class="text-sm text-muted-foreground">
+                        Select agents to include in this task group.
+                    </p>
+                    <p v-if="errors.agents" class="text-sm text-destructive">
+                        {{ errors.agents }}
+                    </p>
 
-                    <div v-for="agent in agents" :key="agent.id" class="flex items-start gap-3 rounded-lg border p-3">
+                    <div
+                        v-for="agent in agents"
+                        :key="agent.id"
+                        class="flex items-start gap-3 rounded-lg border p-3"
+                    >
                         <Checkbox
                             :id="`agent-${agent.id}`"
                             :model-value="!!selectedAgents[agent.id]"
                             @update:model-value="toggleAgent(agent.id)"
                         />
                         <div class="flex-1 space-y-2">
-                            <Label :for="`agent-${agent.id}`" class="font-medium">{{ agent.name }}</Label>
-                            <p class="text-muted-foreground text-xs">{{ agent.description }}</p>
+                            <Label
+                                :for="`agent-${agent.id}`"
+                                class="font-medium"
+                                >{{ agent.name }}</Label
+                            >
+                            <p class="text-xs text-muted-foreground">
+                                {{ agent.description }}
+                            </p>
                             <div v-if="selectedAgents[agent.id]">
                                 <Input
                                     v-model="roleDescriptions[agent.id]"
@@ -230,7 +295,10 @@ function deleteTaskGroup() {
                     <Button variant="outline" as-child>
                         <a :href="taskGroupsIndex.url()">Cancel</a>
                     </Button>
-                    <Button :disabled="!canSubmit || processing" @click="submit">
+                    <Button
+                        :disabled="!canSubmit || processing"
+                        @click="submit"
+                    >
                         {{ processing ? 'Saving...' : 'Save Changes' }}
                     </Button>
                 </div>
@@ -238,4 +306,3 @@ function deleteTaskGroup() {
         </div>
     </AppLayout>
 </template>
-

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft, Layers, Pencil, Play, Trash2, Bot } from 'lucide-vue-next';
+import {
+    index as taskGroupsIndex,
+    edit as taskGroupsEdit,
+    destroy as taskGroupsDestroy,
+    start as taskGroupsStart,
+} from '@/actions/App/Http/Controllers/TaskGroupController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { index as taskGroupsIndex, edit as taskGroupsEdit, destroy as taskGroupsDestroy, start as taskGroupsStart } from '@/actions/App/Http/Controllers/TaskGroupController';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -68,14 +68,25 @@ function startConversation() {
                         </Link>
                     </Button>
                     <div class="flex items-center gap-3">
-                        <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
-                            <Layers class="text-muted-foreground size-5" />
+                        <div
+                            class="flex size-10 items-center justify-center rounded-lg bg-muted"
+                        >
+                            <Layers class="size-5 text-muted-foreground" />
                         </div>
                         <div>
-                            <h1 class="text-2xl font-semibold">{{ taskGroup.name }}</h1>
+                            <h1 class="text-2xl font-semibold">
+                                {{ taskGroup.name }}
+                            </h1>
                             <div class="flex items-center gap-2">
-                                <Badge v-if="taskGroup.is_shared" variant="secondary">shared</Badge>
-                                <span v-if="taskGroup.user" class="text-muted-foreground text-sm">
+                                <Badge
+                                    v-if="taskGroup.is_shared"
+                                    variant="secondary"
+                                    >shared</Badge
+                                >
+                                <span
+                                    v-if="taskGroup.user"
+                                    class="text-sm text-muted-foreground"
+                                >
                                     by {{ taskGroup.user.name }}
                                 </span>
                             </div>
@@ -83,7 +94,11 @@ function startConversation() {
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
-                    <Button variant="default" size="sm" @click="startConversation">
+                    <Button
+                        variant="default"
+                        size="sm"
+                        @click="startConversation"
+                    >
                         <Play class="mr-2 size-4" />
                         Start Conversation
                     </Button>
@@ -93,14 +108,21 @@ function startConversation() {
                             Edit
                         </Link>
                     </Button>
-                    <Button variant="destructive" size="sm" @click="deleteTaskGroup">
+                    <Button
+                        variant="destructive"
+                        size="sm"
+                        @click="deleteTaskGroup"
+                    >
                         <Trash2 class="mr-2 size-4" />
                         Delete
                     </Button>
                 </div>
             </div>
 
-            <p v-if="taskGroup.description" class="text-muted-foreground text-sm">
+            <p
+                v-if="taskGroup.description"
+                class="text-sm text-muted-foreground"
+            >
                 {{ taskGroup.description }}
             </p>
 
@@ -109,7 +131,10 @@ function startConversation() {
                     <CardTitle class="text-base">Orchestrator Prompt</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <pre class="text-muted-foreground whitespace-pre-wrap text-sm">{{ taskGroup.orchestrator_prompt }}</pre>
+                    <pre
+                        class="text-sm whitespace-pre-wrap text-muted-foreground"
+                        >{{ taskGroup.orchestrator_prompt }}</pre
+                    >
                 </CardContent>
             </Card>
 
@@ -118,20 +143,34 @@ function startConversation() {
                     Agents ({{ taskGroup.agents.length }})
                 </h2>
 
-                <div v-if="taskGroup.agents.length === 0" class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-12">
-                    <Bot class="text-muted-foreground size-10" />
-                    <p class="text-muted-foreground text-sm">No agents assigned.</p>
+                <div
+                    v-if="taskGroup.agents.length === 0"
+                    class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-12"
+                >
+                    <Bot class="size-10 text-muted-foreground" />
+                    <p class="text-sm text-muted-foreground">
+                        No agents assigned.
+                    </p>
                 </div>
 
                 <div v-else class="space-y-2">
                     <Card v-for="agent in taskGroup.agents" :key="agent.id">
-                        <CardHeader class="flex flex-row items-center justify-between space-y-0 py-3">
+                        <CardHeader
+                            class="flex flex-row items-center justify-between space-y-0 py-3"
+                        >
                             <div class="flex items-center gap-3">
-                                <Bot class="text-muted-foreground size-5" />
+                                <Bot class="size-5 text-muted-foreground" />
                                 <div>
-                                    <CardTitle class="text-sm font-medium">{{ agent.name }}</CardTitle>
-                                    <p class="text-muted-foreground text-xs">{{ agent.description }}</p>
-                                    <p v-if="agent.pivot?.role_description" class="mt-1 text-xs text-primary/80">
+                                    <CardTitle class="text-sm font-medium">{{
+                                        agent.name
+                                    }}</CardTitle>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ agent.description }}
+                                    </p>
+                                    <p
+                                        v-if="agent.pivot?.role_description"
+                                        class="mt-1 text-xs text-primary/80"
+                                    >
                                         Role: {{ agent.pivot.role_description }}
                                     </p>
                                 </div>
@@ -143,4 +182,3 @@ function startConversation() {
         </div>
     </AppLayout>
 </template>
-

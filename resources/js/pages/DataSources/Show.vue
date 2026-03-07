@@ -11,12 +11,7 @@ import {
     Trash2,
 } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -72,7 +67,11 @@ function formatFileSize(bytes: number | null): string {
 }
 
 function deleteDataSource() {
-    if (confirm('Are you sure you want to delete this data source and all its documents?')) {
+    if (
+        confirm(
+            'Are you sure you want to delete this data source and all its documents?',
+        )
+    ) {
         router.delete(`/data-sources/${props.dataSource.id}`);
     }
 }
@@ -91,18 +90,23 @@ function deleteDataSource() {
                         </Link>
                     </Button>
                     <div class="flex items-center gap-3">
-                        <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
+                        <div
+                            class="flex size-10 items-center justify-center rounded-lg bg-muted"
+                        >
                             <component
                                 :is="typeIcons[dataSource.type] || Database"
-                                class="text-muted-foreground size-5"
+                                class="size-5 text-muted-foreground"
                             />
                         </div>
                         <div>
                             <h1 class="text-2xl font-semibold">
                                 {{ dataSource.name }}
                             </h1>
-                            <p class="text-muted-foreground text-sm">
-                                {{ typeLabels[dataSource.type] || dataSource.type }}
+                            <p class="text-sm text-muted-foreground">
+                                {{
+                                    typeLabels[dataSource.type] ||
+                                    dataSource.type
+                                }}
                             </p>
                         </div>
                     </div>
@@ -114,7 +118,11 @@ function deleteDataSource() {
                             Edit
                         </Link>
                     </Button>
-                    <Button variant="destructive" size="sm" @click="deleteDataSource">
+                    <Button
+                        variant="destructive"
+                        size="sm"
+                        @click="deleteDataSource"
+                    >
                         <Trash2 class="mr-2 size-4" />
                         Delete
                     </Button>
@@ -125,12 +133,14 @@ function deleteDataSource() {
                 v-if="dataSource.error_message"
                 class="rounded-lg border border-destructive/30 bg-destructive/10 p-4"
             >
-                <p class="text-sm text-destructive">{{ dataSource.error_message }}</p>
+                <p class="text-sm text-destructive">
+                    {{ dataSource.error_message }}
+                </p>
             </div>
 
             <p
                 v-if="dataSource.description"
-                class="text-muted-foreground text-sm"
+                class="text-sm text-muted-foreground"
             >
                 {{ dataSource.description }}
             </p>
@@ -144,25 +154,26 @@ function deleteDataSource() {
                     v-if="dataSource.documents.length === 0"
                     class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-12"
                 >
-                    <FileText class="text-muted-foreground size-10" />
-                    <p class="text-muted-foreground text-sm">
+                    <FileText class="size-10 text-muted-foreground" />
+                    <p class="text-sm text-muted-foreground">
                         No documents yet. Files will appear here after upload.
                     </p>
                 </div>
 
                 <div v-else class="space-y-2">
-                    <Card
-                        v-for="doc in dataSource.documents"
-                        :key="doc.id"
-                    >
-                        <CardHeader class="flex flex-row items-center justify-between space-y-0 py-3">
+                    <Card v-for="doc in dataSource.documents" :key="doc.id">
+                        <CardHeader
+                            class="flex flex-row items-center justify-between space-y-0 py-3"
+                        >
                             <div class="flex items-center gap-3">
-                                <FileText class="text-muted-foreground size-5" />
+                                <FileText
+                                    class="size-5 text-muted-foreground"
+                                />
                                 <div>
                                     <CardTitle class="text-sm font-medium">
                                         {{ doc.title }}
                                     </CardTitle>
-                                    <p class="text-muted-foreground text-xs">
+                                    <p class="text-xs text-muted-foreground">
                                         {{ doc.mime_type || 'Unknown type' }}
                                         &middot;
                                         {{ formatFileSize(doc.file_size) }}

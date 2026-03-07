@@ -14,22 +14,23 @@ type Log = {
     created_at: string;
 };
 
-const props = defineProps<{
+defineProps<{
     logs: Log[];
     actionTypes: string[];
     currentFilter: string;
 }>();
 
 function filterByAction(action: string) {
-    router.get(
-        window.location.pathname,
-        action ? { action } : {},
-        { preserveState: true, preserveScroll: true },
-    );
+    router.get(window.location.pathname, action ? { action } : {}, {
+        preserveState: true,
+        preserveScroll: true,
+    });
 }
 
 function formatAction(action: string): string {
-    return action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return action
+        .replace(/[._]/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatDate(dateString: string): string {
@@ -44,9 +45,12 @@ function formatDate(dateString: string): string {
         <SettingsLayout>
             <div class="space-y-6">
                 <div>
-                    <h3 class="text-lg font-medium text-foreground">Audit Log</h3>
+                    <h3 class="text-lg font-medium text-foreground">
+                        Audit Log
+                    </h3>
                     <p class="text-sm text-muted-foreground">
-                        Track security-relevant actions performed by team members.
+                        Track security-relevant actions performed by team
+                        members.
                     </p>
                 </div>
 
@@ -54,10 +58,18 @@ function formatDate(dateString: string): string {
                     <select
                         class="rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground"
                         :value="currentFilter"
-                        @change="filterByAction(($event.target as HTMLSelectElement).value)"
+                        @change="
+                            filterByAction(
+                                ($event.target as HTMLSelectElement).value,
+                            )
+                        "
                     >
                         <option value="">All actions</option>
-                        <option v-for="action in actionTypes" :key="action" :value="action">
+                        <option
+                            v-for="action in actionTypes"
+                            :key="action"
+                            :value="action"
+                        >
                             {{ formatAction(action) }}
                         </option>
                     </select>
@@ -66,7 +78,9 @@ function formatDate(dateString: string): string {
                 <div class="rounded-lg border border-border">
                     <table class="w-full text-sm">
                         <thead>
-                            <tr class="border-b border-border text-left text-xs text-muted-foreground">
+                            <tr
+                                class="border-b border-border text-left text-xs text-muted-foreground"
+                            >
                                 <th class="px-3 py-2">Timestamp</th>
                                 <th class="px-3 py-2">User</th>
                                 <th class="px-3 py-2">Action</th>
@@ -79,20 +93,29 @@ function formatDate(dateString: string): string {
                                 :key="log.id"
                                 class="border-b border-border last:border-0"
                             >
-                                <td class="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                                <td
+                                    class="px-3 py-2 whitespace-nowrap text-muted-foreground"
+                                >
                                     {{ formatDate(log.created_at) }}
                                 </td>
                                 <td class="px-3 py-2 text-foreground">
                                     {{ log.user?.name ?? 'System' }}
                                 </td>
                                 <td class="px-3 py-2">
-                                    <span class="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                                    <span
+                                        class="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+                                    >
                                         {{ formatAction(log.action) }}
                                     </span>
                                 </td>
-                                <td class="px-3 py-2 text-xs text-muted-foreground">
+                                <td
+                                    class="px-3 py-2 text-xs text-muted-foreground"
+                                >
                                     <span v-if="log.auditable_type">
-                                        {{ log.auditable_type.split('\\').pop() }} #{{ log.auditable_id }}
+                                        {{
+                                            log.auditable_type.split('\\').pop()
+                                        }}
+                                        #{{ log.auditable_id }}
                                     </span>
                                     <span v-if="log.ip_address" class="ml-2">
                                         from {{ log.ip_address }}
@@ -100,7 +123,10 @@ function formatDate(dateString: string): string {
                                 </td>
                             </tr>
                             <tr v-if="logs.length === 0">
-                                <td colspan="4" class="px-3 py-8 text-center text-muted-foreground">
+                                <td
+                                    colspan="4"
+                                    class="px-3 py-8 text-center text-muted-foreground"
+                                >
                                     No audit log entries found.
                                 </td>
                             </tr>

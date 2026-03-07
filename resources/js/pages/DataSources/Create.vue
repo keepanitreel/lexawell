@@ -14,13 +14,13 @@ import {
     XCircle,
 } from 'lucide-vue-next';
 import { ref, computed, watch } from 'vue';
+import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import ContextAssistant from '@/components/data-sources/ContextAssistant.vue';
-import { getCsrfHeaders } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { getCsrfHeaders } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -56,7 +56,9 @@ const s3Url = ref('');
 
 // Test connection state
 const testingConnection = ref(false);
-const connectionResult = ref<{ success: boolean; message: string } | null>(null);
+const connectionResult = ref<{ success: boolean; message: string } | null>(
+    null,
+);
 
 const types = [
     {
@@ -105,10 +107,25 @@ const canSubmit = computed(() => {
 
 const currentConfiguration = computed<Record<string, unknown>>(() => {
     if (selectedType.value === 'database') {
-        return { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value };
+        return {
+            driver: dbDriver.value,
+            host: dbHost.value,
+            port: Number(dbPort.value),
+            database: dbDatabase.value,
+            username: dbUsername.value,
+            password: dbPassword.value,
+        };
     }
     if (selectedType.value === 's3') {
-        return { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
+        return {
+            bucket: s3Bucket.value,
+            region: s3Region.value,
+            access_key: s3AccessKey.value,
+            secret_key: s3SecretKey.value,
+            prefix: s3Prefix.value || undefined,
+            endpoint: s3Endpoint.value || undefined,
+            url: s3Url.value || undefined,
+        };
     }
     return {};
 });
@@ -130,9 +147,12 @@ watch([dbHost, dbPort, dbDatabase, dbUsername, dbPassword], () => {
 });
 
 // Reset connection result when any S3 config field changes
-watch([s3Bucket, s3Region, s3AccessKey, s3SecretKey, s3Prefix, s3Endpoint, s3Url], () => {
-    connectionResult.value = null;
-});
+watch(
+    [s3Bucket, s3Region, s3AccessKey, s3SecretKey, s3Prefix, s3Endpoint, s3Url],
+    () => {
+        connectionResult.value = null;
+    },
+);
 
 function selectType(type: string) {
     selectedType.value = type;
@@ -168,9 +188,25 @@ async function testConnection() {
     testingConnection.value = true;
     connectionResult.value = null;
 
-    const configuration = selectedType.value === 'database'
-        ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
-        : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
+    const configuration =
+        selectedType.value === 'database'
+            ? {
+                  driver: dbDriver.value,
+                  host: dbHost.value,
+                  port: Number(dbPort.value),
+                  database: dbDatabase.value,
+                  username: dbUsername.value,
+                  password: dbPassword.value,
+              }
+            : {
+                  bucket: s3Bucket.value,
+                  region: s3Region.value,
+                  access_key: s3AccessKey.value,
+                  secret_key: s3SecretKey.value,
+                  prefix: s3Prefix.value || undefined,
+                  endpoint: s3Endpoint.value || undefined,
+                  url: s3Url.value || undefined,
+              };
 
     try {
         const response = await fetch('/data-sources/test-connection', {
@@ -178,7 +214,7 @@ async function testConnection() {
             credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json',
+                Accept: 'application/json',
                 ...getCsrfHeaders(),
             },
             body: JSON.stringify({
@@ -188,7 +224,10 @@ async function testConnection() {
         });
         connectionResult.value = await response.json();
     } catch {
-        connectionResult.value = { success: false, message: 'Network error. Please try again.' };
+        connectionResult.value = {
+            success: false,
+            message: 'Network error. Please try again.',
+        };
     } finally {
         testingConnection.value = false;
     }
@@ -220,25 +259,45 @@ function submit() {
             },
         });
     } else {
-        const configuration = selectedType.value === 'database'
-            ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
-            : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
+        const configuration =
+            selectedType.value === 'database'
+                ? {
+                      driver: dbDriver.value,
+                      host: dbHost.value,
+                      port: Number(dbPort.value),
+                      database: dbDatabase.value,
+                      username: dbUsername.value,
+                      password: dbPassword.value,
+                  }
+                : {
+                      bucket: s3Bucket.value,
+                      region: s3Region.value,
+                      access_key: s3AccessKey.value,
+                      secret_key: s3SecretKey.value,
+                      prefix: s3Prefix.value || undefined,
+                      endpoint: s3Endpoint.value || undefined,
+                      url: s3Url.value || undefined,
+                  };
 
-        router.post('/data-sources', {
-            name: name.value,
-            description: description.value || undefined,
-            type: selectedType.value,
-            configuration,
-            ai_context: aiContext.value || undefined,
-        }, {
-            onError: (errs) => {
-                errors.value = errs;
-                processing.value = false;
+        router.post(
+            '/data-sources',
+            {
+                name: name.value,
+                description: description.value || undefined,
+                type: selectedType.value,
+                configuration,
+                ai_context: aiContext.value || undefined,
             },
-            onFinish: () => {
-                processing.value = false;
+            {
+                onError: (errs) => {
+                    errors.value = errs;
+                    processing.value = false;
+                },
+                onFinish: () => {
+                    processing.value = false;
+                },
             },
-        });
+        );
     }
 }
 </script>
@@ -269,9 +328,7 @@ function submit() {
                         <div
                             v-if="s < 2"
                             class="h-px w-12 transition-colors"
-                            :class="
-                                s < step ? 'bg-primary' : 'bg-border'
-                            "
+                            :class="s < step ? 'bg-primary' : 'bg-border'"
                         />
                     </div>
                 </div>
@@ -281,7 +338,7 @@ function submit() {
                     <h2 class="mb-1 text-xl font-semibold">
                         Choose a source type
                     </h2>
-                    <p class="text-muted-foreground mb-6 text-sm">
+                    <p class="mb-6 text-sm text-muted-foreground">
                         Select how you want to connect your data.
                     </p>
 
@@ -298,17 +355,21 @@ function submit() {
                             @click="selectType(type.value)"
                         >
                             <CardContent class="flex items-start gap-3 p-4">
-                                <div class="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
+                                <div
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted"
+                                >
                                     <component
                                         :is="type.icon"
-                                        class="text-muted-foreground size-5"
+                                        class="size-5 text-muted-foreground"
                                     />
                                 </div>
                                 <div>
                                     <p class="font-medium">
                                         {{ type.label }}
                                     </p>
-                                    <p class="text-muted-foreground mt-0.5 text-sm">
+                                    <p
+                                        class="mt-0.5 text-sm text-muted-foreground"
+                                    >
                                         {{ type.description }}
                                     </p>
                                 </div>
@@ -332,7 +393,7 @@ function submit() {
                     <h2 class="mb-1 text-xl font-semibold">
                         Configure your data source
                     </h2>
-                    <p class="text-muted-foreground mb-6 text-sm">
+                    <p class="mb-6 text-sm text-muted-foreground">
                         Name your data source and set up the connection.
                     </p>
 
@@ -357,7 +418,9 @@ function submit() {
                         <div>
                             <Label for="description">
                                 Description
-                                <span class="text-muted-foreground">(optional)</span>
+                                <span class="text-muted-foreground"
+                                    >(optional)</span
+                                >
                             </Label>
                             <Input
                                 id="description"
@@ -378,10 +441,8 @@ function submit() {
 
                     <!-- File Upload -->
                     <template v-if="selectedType === 'file_upload'">
-                        <h3 class="mb-1 text-base font-medium">
-                            Upload files
-                        </h3>
-                        <p class="text-muted-foreground mb-4 text-sm">
+                        <h3 class="mb-1 text-base font-medium">Upload files</h3>
+                        <p class="mb-4 text-sm text-muted-foreground">
                             Drag and drop files or click to browse. Supported:
                             PDF, CSV, TXT, MD, DOC, DOCX, JSON, XLSX (max 50MB
                             each).
@@ -392,8 +453,8 @@ function submit() {
                             @dragover.prevent
                             @drop="handleDrop"
                         >
-                            <Upload class="text-muted-foreground size-10" />
-                            <p class="text-muted-foreground text-sm">
+                            <Upload class="size-10 text-muted-foreground" />
+                            <p class="text-sm text-muted-foreground">
                                 Drag files here or
                                 <label
                                     class="cursor-pointer font-medium text-primary underline underline-offset-4"
@@ -417,11 +478,15 @@ function submit() {
                                 class="flex items-center justify-between rounded-lg border border-border px-3 py-2"
                             >
                                 <div class="flex items-center gap-2 truncate">
-                                    <FileUp class="text-muted-foreground size-4 shrink-0" />
+                                    <FileUp
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                    />
                                     <span class="truncate text-sm">
                                         {{ file.name }}
                                     </span>
-                                    <span class="text-muted-foreground shrink-0 text-xs">
+                                    <span
+                                        class="shrink-0 text-xs text-muted-foreground"
+                                    >
                                         {{ formatFileSize(file.size) }}
                                     </span>
                                 </div>
@@ -447,8 +512,9 @@ function submit() {
                         <h3 class="mb-1 text-base font-medium">
                             Database connection
                         </h3>
-                        <p class="text-muted-foreground mb-4 text-sm">
-                            Provide your database credentials. The connection will be read-only to keep your data safe.
+                        <p class="mb-4 text-sm text-muted-foreground">
+                            Provide your database credentials. The connection
+                            will be read-only to keep your data safe.
                         </p>
 
                         <div class="space-y-4">
@@ -457,7 +523,7 @@ function submit() {
                                 <select
                                     id="db-driver"
                                     v-model="dbDriver"
-                                    class="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs mt-1.5"
+                                    class="mt-1.5 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs"
                                 >
                                     <option value="mysql">MySQL</option>
                                     <option value="pgsql">PostgreSQL</option>
@@ -520,14 +586,32 @@ function submit() {
                                     :disabled="testingConnection"
                                     @click="testConnection"
                                 >
-                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                    <Loader2
+                                        v-if="testingConnection"
+                                        class="mr-2 size-4 animate-spin"
+                                    />
                                     Test Connection
                                 </Button>
 
-                                <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
-                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                    <XCircle v-else class="size-4 text-destructive" />
-                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                <div
+                                    v-if="connectionResult"
+                                    class="mt-3 flex items-center gap-2 text-sm"
+                                >
+                                    <CheckCircle2
+                                        v-if="connectionResult.success"
+                                        class="size-4 text-green-500"
+                                    />
+                                    <XCircle
+                                        v-else
+                                        class="size-4 text-destructive"
+                                    />
+                                    <span
+                                        :class="
+                                            connectionResult.success
+                                                ? 'text-green-500'
+                                                : 'text-destructive'
+                                        "
+                                    >
                                         {{ connectionResult.message }}
                                     </span>
                                 </div>
@@ -540,8 +624,9 @@ function submit() {
                         <h3 class="mb-1 text-base font-medium">
                             S3 connection
                         </h3>
-                        <p class="text-muted-foreground mb-4 text-sm">
-                            Provide your S3 bucket credentials. We will index the files in your bucket for search.
+                        <p class="mb-4 text-sm text-muted-foreground">
+                            Provide your S3 bucket credentials. We will index
+                            the files in your bucket for search.
                         </p>
 
                         <div class="space-y-4">
@@ -588,7 +673,9 @@ function submit() {
                             <div>
                                 <Label for="s3-endpoint">
                                     Endpoint
-                                    <span class="text-muted-foreground">(optional)</span>
+                                    <span class="text-muted-foreground"
+                                        >(optional)</span
+                                    >
                                 </Label>
                                 <Input
                                     id="s3-endpoint"
@@ -596,15 +683,18 @@ function submit() {
                                     placeholder="e.g. https://s3.us-west-2.amazonaws.com"
                                     class="mt-1.5"
                                 />
-                                <p class="text-muted-foreground mt-1 text-xs">
-                                    Custom endpoint for S3-compatible services (MinIO, DigitalOcean Spaces, etc.)
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    Custom endpoint for S3-compatible services
+                                    (MinIO, DigitalOcean Spaces, etc.)
                                 </p>
                             </div>
 
                             <div>
                                 <Label for="s3-url">
                                     URL
-                                    <span class="text-muted-foreground">(optional)</span>
+                                    <span class="text-muted-foreground"
+                                        >(optional)</span
+                                    >
                                 </Label>
                                 <Input
                                     id="s3-url"
@@ -612,15 +702,18 @@ function submit() {
                                     placeholder="e.g. https://cdn.example.com"
                                     class="mt-1.5"
                                 />
-                                <p class="text-muted-foreground mt-1 text-xs">
-                                    Custom base URL for accessing stored files (CDN or public URL).
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    Custom base URL for accessing stored files
+                                    (CDN or public URL).
                                 </p>
                             </div>
 
                             <div>
                                 <Label for="s3-prefix">
                                     Prefix
-                                    <span class="text-muted-foreground">(optional)</span>
+                                    <span class="text-muted-foreground"
+                                        >(optional)</span
+                                    >
                                 </Label>
                                 <Input
                                     id="s3-prefix"
@@ -636,14 +729,32 @@ function submit() {
                                     :disabled="testingConnection"
                                     @click="testConnection"
                                 >
-                                    <Loader2 v-if="testingConnection" class="mr-2 size-4 animate-spin" />
+                                    <Loader2
+                                        v-if="testingConnection"
+                                        class="mr-2 size-4 animate-spin"
+                                    />
                                     Test Connection
                                 </Button>
 
-                                <div v-if="connectionResult" class="mt-3 flex items-center gap-2 text-sm">
-                                    <CheckCircle2 v-if="connectionResult.success" class="size-4 text-green-500" />
-                                    <XCircle v-else class="size-4 text-destructive" />
-                                    <span :class="connectionResult.success ? 'text-green-500' : 'text-destructive'">
+                                <div
+                                    v-if="connectionResult"
+                                    class="mt-3 flex items-center gap-2 text-sm"
+                                >
+                                    <CheckCircle2
+                                        v-if="connectionResult.success"
+                                        class="size-4 text-green-500"
+                                    />
+                                    <XCircle
+                                        v-else
+                                        class="size-4 text-destructive"
+                                    />
+                                    <span
+                                        :class="
+                                            connectionResult.success
+                                                ? 'text-green-500'
+                                                : 'text-destructive'
+                                        "
+                                    >
                                         {{ connectionResult.message }}
                                     </span>
                                 </div>
@@ -653,30 +764,43 @@ function submit() {
 
                     <!-- Google Drive (placeholder) -->
                     <template v-else-if="selectedType === 'google_drive'">
-                        <h3 class="mb-1 text-base font-medium">
-                            Google Drive
-                        </h3>
+                        <h3 class="mb-1 text-base font-medium">Google Drive</h3>
 
                         <Card class="mt-6">
-                            <CardContent class="flex flex-col items-center gap-4 p-8 text-center">
-                                <div class="bg-muted flex size-14 items-center justify-center rounded-full">
-                                    <Cloud class="text-muted-foreground size-7" />
+                            <CardContent
+                                class="flex flex-col items-center gap-4 p-8 text-center"
+                            >
+                                <div
+                                    class="flex size-14 items-center justify-center rounded-full bg-muted"
+                                >
+                                    <Cloud
+                                        class="size-7 text-muted-foreground"
+                                    />
                                 </div>
-                                <p class="text-muted-foreground text-sm">
-                                    Google Drive integration is coming soon. OAuth setup will be available in a future update.
+                                <p class="text-sm text-muted-foreground">
+                                    Google Drive integration is coming soon.
+                                    OAuth setup will be available in a future
+                                    update.
                                 </p>
                             </CardContent>
                         </Card>
                     </template>
 
                     <!-- AI Context (database/s3 only) -->
-                    <div v-if="selectedType === 'database' || selectedType === 's3'" class="mt-6">
+                    <div
+                        v-if="
+                            selectedType === 'database' || selectedType === 's3'
+                        "
+                        class="mt-6"
+                    >
                         <hr class="mb-6 border-border" />
                         <div>
                             <div class="flex items-center justify-between">
                                 <Label for="ai-context">
                                     Help the AI understand your data
-                                    <span class="text-muted-foreground">(optional)</span>
+                                    <span class="text-muted-foreground"
+                                        >(optional)</span
+                                    >
                                 </Label>
                                 <ContextAssistant
                                     v-model="aiContext"
@@ -688,11 +812,13 @@ function submit() {
                                 id="ai-context"
                                 v-model="aiContext"
                                 rows="4"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground flex w-full rounded-md border px-3 py-2 text-sm shadow-xs mt-1.5 resize-y"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="Describe your tables, columns, relationships, and any domain-specific terminology. For example: 'The vins table stores vehicle identification numbers. created_at is when the record was added. The dealers table links to vins via dealer_id.'"
                             />
-                            <p class="text-muted-foreground mt-1.5 text-xs">
-                                This context helps the AI write accurate queries. You can update this anytime from the edit page.
+                            <p class="mt-1.5 text-xs text-muted-foreground">
+                                This context helps the AI write accurate
+                                queries. You can update this anytime from the
+                                edit page.
                             </p>
                             <p
                                 v-if="errors.ai_context"
@@ -712,7 +838,11 @@ function submit() {
                             :disabled="!canSubmit || processing"
                             @click="submit"
                         >
-                            {{ processing ? 'Creating...' : 'Create Data Source' }}
+                            {{
+                                processing
+                                    ? 'Creating...'
+                                    : 'Create Data Source'
+                            }}
                         </Button>
                     </div>
                 </div>

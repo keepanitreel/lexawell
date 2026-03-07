@@ -2,11 +2,15 @@
 import { Head, router } from '@inertiajs/vue3';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
+import {
+    update as agentsUpdate,
+    index as agentsIndex,
+    destroy as agentsDestroy,
+} from '@/actions/App/Http/Controllers/AgentController';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { update as agentsUpdate, index as agentsIndex, destroy as agentsDestroy } from '@/actions/App/Http/Controllers/AgentController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -101,14 +105,25 @@ const errors = ref<Record<string, string>>({});
 const processing = ref(false);
 
 const iconOptions = [
-    'Bot', 'Brain', 'BookOpen', 'Database', 'FileSearch',
-    'Search', 'MessageSquare', 'Sparkles', 'Zap', 'Globe',
-    'Code', 'FileText', 'BarChart', 'Shield', 'Lightbulb',
+    'Bot',
+    'Brain',
+    'BookOpen',
+    'Database',
+    'FileSearch',
+    'Search',
+    'MessageSquare',
+    'Sparkles',
+    'Zap',
+    'Globe',
+    'Code',
+    'FileText',
+    'BarChart',
+    'Shield',
+    'Lightbulb',
 ];
 
 const canSubmit = computed(() => {
-    return name.value.trim().length > 0
-        && description.value.trim().length > 0;
+    return name.value.trim().length > 0 && description.value.trim().length > 0;
 });
 
 function toggleTool(toolId: number) {
@@ -123,9 +138,11 @@ function submit() {
         .filter(([, enabled]) => enabled)
         .map(([toolId]) => ({
             tool_id: Number(toolId),
-            configuration: Object.keys(toolConfigurations.value[Number(toolId)] || {}).length > 0
-                ? toolConfigurations.value[Number(toolId)]
-                : null,
+            configuration:
+                Object.keys(toolConfigurations.value[Number(toolId)] || {})
+                    .length > 0
+                    ? toolConfigurations.value[Number(toolId)]
+                    : null,
         }));
 
     const dataSources = Object.entries(enabledDataSources.value)
@@ -135,27 +152,41 @@ function submit() {
             priority: dataSourcePriorities.value[Number(id)] ?? 0,
         }));
 
-    router.put(agentsUpdate.url(props.agent.id), {
-        name: name.value,
-        description: description.value,
-        icon: icon.value,
-        data_sources: dataSources,
-        is_active: isActive.value,
-        system_prompt: advancedMode.value ? systemPrompt.value || null : null,
-        prompt_persona: !advancedMode.value ? promptPersona.value || null : null,
-        prompt_instructions: !advancedMode.value ? promptInstructions.value || null : null,
-        prompt_constraints: !advancedMode.value ? promptConstraints.value || null : null,
-        prompt_output_format: !advancedMode.value ? promptOutputFormat.value || null : null,
-        tools,
-    }, {
-        onError: (errs) => {
-            errors.value = errs;
-            processing.value = false;
+    router.put(
+        agentsUpdate.url(props.agent.id),
+        {
+            name: name.value,
+            description: description.value,
+            icon: icon.value,
+            data_sources: dataSources,
+            is_active: isActive.value,
+            system_prompt: advancedMode.value
+                ? systemPrompt.value || null
+                : null,
+            prompt_persona: !advancedMode.value
+                ? promptPersona.value || null
+                : null,
+            prompt_instructions: !advancedMode.value
+                ? promptInstructions.value || null
+                : null,
+            prompt_constraints: !advancedMode.value
+                ? promptConstraints.value || null
+                : null,
+            prompt_output_format: !advancedMode.value
+                ? promptOutputFormat.value || null
+                : null,
+            tools,
         },
-        onFinish: () => {
-            processing.value = false;
+        {
+            onError: (errs) => {
+                errors.value = errs;
+                processing.value = false;
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
         },
-    });
+    );
 }
 
 function deleteAgent() {
@@ -175,11 +206,16 @@ function deleteAgent() {
                 <div class="flex items-center justify-between">
                     <div>
                         <h1 class="text-2xl font-semibold">Edit Agent</h1>
-                        <p class="text-muted-foreground mt-1 text-sm">
-                            Update this agent's configuration, prompt, and tools.
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Update this agent's configuration, prompt, and
+                            tools.
                         </p>
                     </div>
-                    <Button variant="destructive" size="sm" @click="deleteAgent">
+                    <Button
+                        variant="destructive"
+                        size="sm"
+                        @click="deleteAgent"
+                    >
                         Delete
                     </Button>
                 </div>
@@ -196,7 +232,10 @@ function deleteAgent() {
                             placeholder="e.g. Document Analyst"
                             class="mt-1.5"
                         />
-                        <p v-if="errors.name" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.name"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.name }}
                         </p>
                     </div>
@@ -206,13 +245,20 @@ function deleteAgent() {
                         <select
                             id="icon"
                             v-model="icon"
-                            class="border-input bg-background text-foreground mt-1.5 flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs"
+                            class="mt-1.5 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs"
                         >
-                            <option v-for="opt in iconOptions" :key="opt" :value="opt">
+                            <option
+                                v-for="opt in iconOptions"
+                                :key="opt"
+                                :value="opt"
+                            >
                                 {{ opt }}
                             </option>
                         </select>
-                        <p v-if="errors.icon" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.icon"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.icon }}
                         </p>
                     </div>
@@ -223,10 +269,13 @@ function deleteAgent() {
                             id="description"
                             v-model="description"
                             rows="3"
-                            class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                            class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                             placeholder="Describe what this agent does..."
                         />
-                        <p v-if="errors.description" class="mt-1 text-sm text-destructive">
+                        <p
+                            v-if="errors.description"
+                            class="mt-1 text-sm text-destructive"
+                        >
                             {{ errors.description }}
                         </p>
                     </div>
@@ -237,18 +286,23 @@ function deleteAgent() {
                             :model-value="isActive"
                             @update:model-value="isActive = !!$event"
                         />
-                        <Label for="is-active" class="cursor-pointer">Active</Label>
+                        <Label for="is-active" class="cursor-pointer"
+                            >Active</Label
+                        >
                     </div>
                 </section>
 
                 <!-- Data Sources -->
                 <section class="space-y-4">
                     <h2 class="text-lg font-medium">Data Sources</h2>
-                    <p class="text-muted-foreground text-sm">
+                    <p class="text-sm text-muted-foreground">
                         Choose which data sources this agent can access.
                     </p>
 
-                    <div v-if="props.availableDataSources.length === 0" class="text-muted-foreground text-sm">
+                    <div
+                        v-if="props.availableDataSources.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
                         No data sources available. Create a data source first.
                     </div>
 
@@ -261,29 +315,51 @@ function deleteAgent() {
                             <Checkbox
                                 :id="`ds-${ds.id}`"
                                 :model-value="!!enabledDataSources[ds.id]"
-                                @update:model-value="enabledDataSources[ds.id] = !!$event"
+                                @update:model-value="
+                                    enabledDataSources[ds.id] = !!$event
+                                "
                             />
                             <div class="flex-1">
-                                <Label :for="`ds-${ds.id}`" class="cursor-pointer font-medium">
+                                <Label
+                                    :for="`ds-${ds.id}`"
+                                    class="cursor-pointer font-medium"
+                                >
                                     {{ ds.name }}
                                 </Label>
-                                <p class="text-muted-foreground text-xs">{{ ds.type }}</p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ ds.type }}
+                                </p>
                             </div>
-                            <div v-if="enabledDataSources[ds.id]" class="flex items-center gap-2">
-                                <Label :for="`ds-priority-${ds.id}`" class="text-xs text-muted-foreground">Priority</Label>
+                            <div
+                                v-if="enabledDataSources[ds.id]"
+                                class="flex items-center gap-2"
+                            >
+                                <Label
+                                    :for="`ds-priority-${ds.id}`"
+                                    class="text-xs text-muted-foreground"
+                                    >Priority</Label
+                                >
                                 <Input
                                     :id="`ds-priority-${ds.id}`"
                                     type="number"
                                     min="0"
                                     max="100"
-                                    :model-value="String(dataSourcePriorities[ds.id] ?? 0)"
+                                    :model-value="
+                                        String(dataSourcePriorities[ds.id] ?? 0)
+                                    "
                                     class="w-20"
-                                    @update:model-value="dataSourcePriorities[ds.id] = Number($event)"
+                                    @update:model-value="
+                                        dataSourcePriorities[ds.id] =
+                                            Number($event)
+                                    "
                                 />
                             </div>
                         </div>
                     </div>
-                    <p v-if="errors.data_sources" class="text-sm text-destructive">
+                    <p
+                        v-if="errors.data_sources"
+                        class="text-sm text-destructive"
+                    >
                         {{ errors.data_sources }}
                     </p>
                 </section>
@@ -298,7 +374,10 @@ function deleteAgent() {
                                 :model-value="advancedMode"
                                 @update:model-value="advancedMode = !!$event"
                             />
-                            <Label for="advanced-mode" class="cursor-pointer text-sm">
+                            <Label
+                                for="advanced-mode"
+                                class="cursor-pointer text-sm"
+                            >
                                 Advanced Mode
                             </Label>
                         </div>
@@ -311,13 +390,16 @@ function deleteAgent() {
                                 id="persona"
                                 v-model="promptPersona"
                                 rows="2"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="a helpful document analyst that specializes in extracting insights from uploaded files"
                             />
-                            <p class="text-muted-foreground mt-1 text-xs">
+                            <p class="mt-1 text-xs text-muted-foreground">
                                 Completes the sentence "You are..."
                             </p>
-                            <p v-if="errors.prompt_persona" class="mt-1 text-sm text-destructive">
+                            <p
+                                v-if="errors.prompt_persona"
+                                class="mt-1 text-sm text-destructive"
+                            >
                                 {{ errors.prompt_persona }}
                             </p>
                         </div>
@@ -328,10 +410,13 @@ function deleteAgent() {
                                 id="instructions"
                                 v-model="promptInstructions"
                                 rows="4"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="When a user asks a question, search through the available documents to find relevant information."
                             />
-                            <p v-if="errors.prompt_instructions" class="mt-1 text-sm text-destructive">
+                            <p
+                                v-if="errors.prompt_instructions"
+                                class="mt-1 text-sm text-destructive"
+                            >
                                 {{ errors.prompt_instructions }}
                             </p>
                         </div>
@@ -342,10 +427,13 @@ function deleteAgent() {
                                 id="constraints"
                                 v-model="promptConstraints"
                                 rows="3"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="Never fabricate information. If you cannot find the answer in the documents, say so clearly."
                             />
-                            <p v-if="errors.prompt_constraints" class="mt-1 text-sm text-destructive">
+                            <p
+                                v-if="errors.prompt_constraints"
+                                class="mt-1 text-sm text-destructive"
+                            >
                                 {{ errors.prompt_constraints }}
                             </p>
                         </div>
@@ -356,10 +444,13 @@ function deleteAgent() {
                                 id="output-format"
                                 v-model="promptOutputFormat"
                                 rows="3"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 text-sm shadow-xs"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="Respond in markdown. Use bullet points for lists and code blocks for SQL queries."
                             />
-                            <p v-if="errors.prompt_output_format" class="mt-1 text-sm text-destructive">
+                            <p
+                                v-if="errors.prompt_output_format"
+                                class="mt-1 text-sm text-destructive"
+                            >
                                 {{ errors.prompt_output_format }}
                             </p>
                         </div>
@@ -372,13 +463,18 @@ function deleteAgent() {
                                 id="system-prompt"
                                 v-model="systemPrompt"
                                 rows="12"
-                                class="border-input bg-background text-foreground placeholder:text-muted-foreground mt-1.5 flex w-full resize-y rounded-md border px-3 py-2 font-mono text-sm shadow-xs"
+                                class="mt-1.5 flex w-full resize-y rounded-md border border-input bg-background px-3 py-2 font-mono text-sm text-foreground shadow-xs placeholder:text-muted-foreground"
                                 placeholder="You are a helpful assistant..."
                             />
-                            <p class="text-muted-foreground mt-1 text-xs">
-                                This raw prompt will be sent directly to the LLM. Structured fields are ignored in advanced mode.
+                            <p class="mt-1 text-xs text-muted-foreground">
+                                This raw prompt will be sent directly to the
+                                LLM. Structured fields are ignored in advanced
+                                mode.
                             </p>
-                            <p v-if="errors.system_prompt" class="mt-1 text-sm text-destructive">
+                            <p
+                                v-if="errors.system_prompt"
+                                class="mt-1 text-sm text-destructive"
+                            >
                                 {{ errors.system_prompt }}
                             </p>
                         </div>
@@ -388,12 +484,16 @@ function deleteAgent() {
                 <!-- Tools -->
                 <section class="space-y-4">
                     <h2 class="text-lg font-medium">Tools</h2>
-                    <p class="text-muted-foreground text-sm">
+                    <p class="text-sm text-muted-foreground">
                         Enable tools this agent can use during conversations.
                     </p>
 
-                    <div v-if="availableTools.length === 0" class="text-muted-foreground text-sm">
-                        No tools available. Tools are registered at the system level.
+                    <div
+                        v-if="availableTools.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No tools available. Tools are registered at the system
+                        level.
                     </div>
 
                     <div v-else class="space-y-3">
@@ -410,48 +510,83 @@ function deleteAgent() {
                                     @update:model-value="toggleTool(tool.id)"
                                 />
                                 <div class="flex-1">
-                                    <Label :for="`tool-${tool.id}`" class="cursor-pointer font-medium">
+                                    <Label
+                                        :for="`tool-${tool.id}`"
+                                        class="cursor-pointer font-medium"
+                                    >
                                         {{ tool.name }}
                                     </Label>
-                                    <p class="text-muted-foreground mt-0.5 text-sm">
+                                    <p
+                                        class="mt-0.5 text-sm text-muted-foreground"
+                                    >
                                         {{ tool.description }}
                                     </p>
 
-                                    <div v-if="enabledTools[tool.id]" class="mt-3 space-y-2 border-t border-border pt-3">
-                                        <p class="text-muted-foreground text-xs">
-                                            Configuration (optional key-value pairs)
+                                    <div
+                                        v-if="enabledTools[tool.id]"
+                                        class="mt-3 space-y-2 border-t border-border pt-3"
+                                    >
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            Configuration (optional key-value
+                                            pairs)
                                         </p>
                                         <div class="flex gap-2">
                                             <Input
                                                 placeholder="Key (e.g. max_results)"
                                                 class="flex-1"
-                                                @keydown.enter.prevent="($event: KeyboardEvent) => {
-                                                    const input = $event.target as HTMLInputElement;
-                                                    if (input.value) {
-                                                        if (!toolConfigurations[tool.id]) toolConfigurations[tool.id] = {};
-                                                        toolConfigurations[tool.id][input.value] = '';
-                                                        input.value = '';
+                                                @keydown.enter.prevent="
+                                                    ($event: KeyboardEvent) => {
+                                                        const input =
+                                                            $event.target as HTMLInputElement;
+                                                        if (input.value) {
+                                                            if (
+                                                                !toolConfigurations[
+                                                                    tool.id
+                                                                ]
+                                                            )
+                                                                toolConfigurations[
+                                                                    tool.id
+                                                                ] = {};
+                                                            toolConfigurations[
+                                                                tool.id
+                                                            ][input.value] = '';
+                                                            input.value = '';
+                                                        }
                                                     }
-                                                }"
+                                                "
                                             />
                                         </div>
                                         <div
-                                            v-for="(value, key) in toolConfigurations[tool.id]"
+                                            v-for="(
+                                                value, key
+                                            ) in toolConfigurations[tool.id]"
                                             :key="key"
                                             class="flex items-center gap-2"
                                         >
-                                            <span class="text-muted-foreground w-32 shrink-0 truncate text-sm">
+                                            <span
+                                                class="w-32 shrink-0 truncate text-sm text-muted-foreground"
+                                            >
                                                 {{ key }}
                                             </span>
                                             <Input
                                                 :model-value="value"
                                                 placeholder="Value"
                                                 class="flex-1"
-                                                @update:model-value="toolConfigurations[tool.id][key as string] = ($event as string)"
+                                                @update:model-value="
+                                                    toolConfigurations[tool.id][
+                                                        key as string
+                                                    ] = $event as string
+                                                "
                                             />
                                             <button
-                                                class="text-muted-foreground hover:text-destructive text-sm"
-                                                @click="delete toolConfigurations[tool.id][key as string]"
+                                                class="text-sm text-muted-foreground hover:text-destructive"
+                                                @click="
+                                                    delete toolConfigurations[
+                                                        tool.id
+                                                    ][key as string]
+                                                "
                                             >
                                                 &times;
                                             </button>

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Layers, Plus, Trash2, Users } from 'lucide-vue-next';
+import {
+    create as taskGroupsCreate,
+    edit as taskGroupsEdit,
+    destroy as taskGroupsDestroy,
+} from '@/actions/App/Http/Controllers/TaskGroupController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,7 +14,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { create as taskGroupsCreate, edit as taskGroupsEdit, destroy as taskGroupsDestroy } from '@/actions/App/Http/Controllers/TaskGroupController';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
@@ -53,8 +57,9 @@ function deleteTaskGroup(taskGroup: TaskGroup) {
             <div class="flex items-center justify-between">
                 <div>
                     <h1 class="text-2xl font-semibold">Task Groups</h1>
-                    <p class="text-muted-foreground text-sm">
-                        Multi-agent workflow templates with orchestrator-driven delegation.
+                    <p class="text-sm text-muted-foreground">
+                        Multi-agent workflow templates with orchestrator-driven
+                        delegation.
                     </p>
                 </div>
                 <Button as-child>
@@ -69,11 +74,12 @@ function deleteTaskGroup(taskGroup: TaskGroup) {
                 v-if="taskGroups.length === 0"
                 class="flex flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border py-16"
             >
-                <Layers class="text-muted-foreground size-12" />
+                <Layers class="size-12 text-muted-foreground" />
                 <div class="text-center">
                     <h3 class="text-lg font-medium">No task groups yet</h3>
-                    <p class="text-muted-foreground mt-1 text-sm">
-                        Create your first task group to orchestrate multiple agents.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Create your first task group to orchestrate multiple
+                        agents.
                     </p>
                 </div>
                 <Button as-child>
@@ -84,19 +90,20 @@ function deleteTaskGroup(taskGroup: TaskGroup) {
                 </Button>
             </div>
 
-            <div
-                v-else
-                class="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-            >
+            <div v-else class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <Card
                     v-for="group in taskGroups"
                     :key="group.id"
                     class="group transition-colors hover:border-primary/30"
                 >
-                    <CardHeader class="flex flex-row items-start justify-between space-y-0">
+                    <CardHeader
+                        class="flex flex-row items-start justify-between space-y-0"
+                    >
                         <div class="flex items-center gap-3">
-                            <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
-                                <Layers class="text-muted-foreground size-5" />
+                            <div
+                                class="flex size-10 items-center justify-center rounded-lg bg-muted"
+                            >
+                                <Layers class="size-5 text-muted-foreground" />
                             </div>
                             <div>
                                 <CardTitle class="text-base">
@@ -116,12 +123,14 @@ function deleteTaskGroup(taskGroup: TaskGroup) {
                             <Badge v-if="group.is_shared" variant="secondary">
                                 shared
                             </Badge>
-                            <span class="text-muted-foreground flex items-center gap-1 text-xs">
+                            <span
+                                class="flex items-center gap-1 text-xs text-muted-foreground"
+                            >
                                 <Users class="size-3" />
                                 {{ group.agents_count }}
                             </span>
                             <button
-                                class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                                class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
                                 @click="deleteTaskGroup(group)"
                             >
                                 <Trash2 class="size-4" />
@@ -133,4 +142,3 @@ function deleteTaskGroup(taskGroup: TaskGroup) {
         </div>
     </AppLayout>
 </template>
-
