@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import { dashboard, login, register } from '@/routes';
 import { Database, MessageSquare, Bot } from 'lucide-vue-next';
 
 withDefaults(
@@ -26,21 +25,21 @@ withDefaults(
             <nav class="flex items-center gap-3">
                 <Link
                     v-if="$page.props.auth.user"
-                    :href="dashboard()"
+                    href="/dashboard"
                     class="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
                 >
                     Dashboard
                 </Link>
                 <template v-else>
                     <Link
-                        :href="login()"
+                        href="/login"
                         class="inline-flex items-center rounded-md px-4 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
                     >
                         Log in
                     </Link>
                     <Link
                         v-if="canRegister"
-                        :href="register()"
+                        href="/register"
                         class="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
                     >
                         Get Started
@@ -65,7 +64,7 @@ withDefaults(
                 <div class="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
                     <Link
                         v-if="$page.props.auth.user"
-                        :href="dashboard()"
+                        href="/dashboard"
                         class="inline-flex items-center rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
                     >
                         Go to Dashboard
@@ -73,13 +72,13 @@ withDefaults(
                     <template v-else>
                         <Link
                             v-if="canRegister"
-                            :href="register()"
+                            href="/register"
                             class="inline-flex items-center rounded-md bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90"
                         >
                             Start for Free
                         </Link>
                         <Link
-                            :href="login()"
+                            href="/login"
                             class="inline-flex items-center rounded-md border border-border px-6 py-2.5 text-sm font-medium transition hover:bg-muted"
                         >
                             Sign In

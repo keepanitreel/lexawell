@@ -184,7 +184,7 @@ function formatDate(dateStr: string): string {
                         <Link
                             v-for="conversation in recentConversations"
                             :key="conversation.id"
-                            :href="`/conversations/${conversation.id}`"
+                            :href="'/conversations/' + conversation.id"
                             class="flex items-center justify-between rounded-lg border border-border p-3 transition hover:bg-muted/50"
                         >
                             <div class="min-w-0 flex-1">
