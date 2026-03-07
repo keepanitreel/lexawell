@@ -81,12 +81,23 @@ class S3Connector implements DataSourceConnector
     {
         $config = $dataSource->configuration;
 
-        return Storage::build([
+        $diskConfig = [
             'driver' => 's3',
             'key' => $config['access_key'],
             'secret' => $config['secret_key'],
             'region' => $config['region'],
             'bucket' => $config['bucket'],
-        ]);
+        ];
+
+        if (! empty($config['endpoint'])) {
+            $diskConfig['endpoint'] = $config['endpoint'];
+            $diskConfig['use_path_style_endpoint'] = true;
+        }
+
+        if (! empty($config['url'])) {
+            $diskConfig['url'] = $config['url'];
+        }
+
+        return Storage::build($diskConfig);
     }
 }

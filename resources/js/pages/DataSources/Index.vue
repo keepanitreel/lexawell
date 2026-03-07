@@ -11,7 +11,6 @@ import {
 import { Button } from '@/components/ui/button';
 import {
     Card,
-    CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
@@ -104,7 +103,7 @@ function deleteDataSource(id: number) {
                     :key="source.id"
                     class="group transition-colors hover:border-primary/30"
                 >
-                    <CardHeader class="flex flex-row items-start justify-between space-y-0 pb-2">
+                    <CardHeader class="flex flex-row items-start justify-between space-y-0">
                         <div class="flex items-center gap-3">
                             <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
                                 <component
@@ -121,26 +120,18 @@ function deleteDataSource(id: number) {
                                         {{ source.name }}
                                     </Link>
                                 </CardTitle>
-                                <CardDescription>
-                                    {{ typeLabels[source.type] || source.type }}
+                                <CardDescription class="line-clamp-2">
+                                    {{ source.description || typeLabels[source.type] || source.type }}
                                 </CardDescription>
                             </div>
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        <p
-                            v-if="source.description"
-                            class="text-muted-foreground mb-3 line-clamp-2 text-sm"
-                        >
-                            {{ source.description }}
-                        </p>
                         <button
                             class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
                             @click="deleteDataSource(source.id)"
                         >
                             <Trash2 class="size-4" />
                         </button>
-                    </CardContent>
+                    </CardHeader>
                 </Card>
             </div>
         </div>

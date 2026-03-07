@@ -18,11 +18,11 @@ const tables = ref<string[]>(props.initialTables);
 const refreshing = ref(false);
 const error = ref<string | null>(null);
 
-const allAllowed = computed(() => !props.modelValue || props.modelValue.length === 0);
+const allAllowed = computed(() => props.modelValue === null || props.modelValue === undefined);
 
 const allowedCount = computed(() => {
     if (allAllowed.value) return tables.value.length;
-    return props.modelValue?.length ?? tables.value.length;
+    return props.modelValue?.length ?? 0;
 });
 
 const blockedCount = computed(() => tables.value.length - allowedCount.value);
@@ -40,7 +40,7 @@ function toggleTable(table: string) {
         const current = props.modelValue ?? [];
         if (current.includes(table)) {
             const newList = current.filter(t => t !== table);
-            emit('update:modelValue', newList.length === 0 ? null : newList);
+            emit('update:modelValue', newList);
         } else {
             const newList = [...current, table];
             if (newList.length === tables.value.length) {

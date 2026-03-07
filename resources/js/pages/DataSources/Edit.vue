@@ -65,6 +65,8 @@ const s3Region = ref(String(config.region ?? 'us-east-1'));
 const s3AccessKey = ref(String(config.access_key ?? ''));
 const s3SecretKey = ref('');
 const s3Prefix = ref(String(config.prefix ?? ''));
+const s3Endpoint = ref(String(config.endpoint ?? ''));
+const s3Url = ref(String(config.url ?? ''));
 
 // Test connection state
 const testingConnection = ref(false);
@@ -84,7 +86,8 @@ const s3ConnectionSummary = computed(() => {
     const bucket = s3Bucket.value || 'bucket';
     const region = s3Region.value || 'us-east-1';
     const prefix = s3Prefix.value ? `/${s3Prefix.value}` : '';
-    return `s3://${bucket}${prefix} (${region})`;
+    const endpoint = s3Endpoint.value ? ` @ ${s3Endpoint.value}` : '';
+    return `s3://${bucket}${prefix} (${region})${endpoint}`;
 });
 
 const hasRightColumn = computed(() => props.dataSource.type === 'database' || props.dataSource.type === 's3');
@@ -108,6 +111,8 @@ const currentConfiguration = computed<Record<string, unknown>>(() => {
             access_key: s3AccessKey.value,
             secret_key: s3SecretKey.value || undefined,
             prefix: s3Prefix.value || undefined,
+            endpoint: s3Endpoint.value || undefined,
+            url: s3Url.value || undefined,
         };
     }
 
@@ -426,6 +431,32 @@ function submit() {
                                                     v-model="s3SecretKey"
                                                     type="password"
                                                     placeholder="Leave blank to keep current"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-endpoint" class="text-xs">
+                                                    Endpoint
+                                                    <span class="text-muted-foreground">(optional)</span>
+                                                </Label>
+                                                <Input
+                                                    id="s3-endpoint"
+                                                    v-model="s3Endpoint"
+                                                    placeholder="e.g. https://s3.us-west-2.amazonaws.com"
+                                                    class="mt-1"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <Label for="s3-url" class="text-xs">
+                                                    URL
+                                                    <span class="text-muted-foreground">(optional)</span>
+                                                </Label>
+                                                <Input
+                                                    id="s3-url"
+                                                    v-model="s3Url"
+                                                    placeholder="e.g. https://cdn.example.com"
                                                     class="mt-1"
                                                 />
                                             </div>

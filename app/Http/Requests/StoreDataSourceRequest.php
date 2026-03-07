@@ -38,6 +38,8 @@ class StoreDataSourceRequest extends FormRequest
             'configuration.access_key' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.secret_key' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.prefix' => ['nullable', 'string', 'max:1000'],
+            'configuration.endpoint' => ['nullable', 'string', 'url', 'max:1000'],
+            'configuration.url' => ['nullable', 'string', 'url', 'max:1000'],
             'configuration.access_token' => ['required_if:type,google_drive', 'string'],
             'configuration.refresh_token' => ['nullable', 'string'],
             'configuration.token_expires_at' => ['required_if:type,google_drive', 'date'],

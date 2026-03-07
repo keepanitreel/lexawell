@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
-    CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
@@ -14,26 +13,12 @@ import { create as agentsCreate, edit as agentsEdit, destroy as agentsDestroy } 
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 
-interface AgentTool {
-    id: number;
-    name: string;
-    pivot?: { configuration: Record<string, unknown> | null };
-}
-
-interface AgentDataSource {
-    id: number;
-    name: string;
-    type: string;
-}
-
 interface Agent {
     id: number;
     name: string;
     description: string;
     icon: string;
     is_active: boolean;
-    tools: AgentTool[];
-    data_sources: AgentDataSource[];
 }
 
 defineProps<{
@@ -99,7 +84,7 @@ function deleteAgent(agent: Agent) {
                     :key="agent.id"
                     class="group transition-colors hover:border-primary/30"
                 >
-                    <CardHeader class="flex flex-row items-start justify-between space-y-0 pb-2">
+                    <CardHeader class="flex flex-row items-start justify-between space-y-0">
                         <div class="flex items-center gap-3">
                             <div class="bg-muted flex size-10 items-center justify-center rounded-lg">
                                 <Bot class="text-muted-foreground size-5" />
@@ -113,34 +98,15 @@ function deleteAgent(agent: Agent) {
                                         {{ agent.name }}
                                     </Link>
                                 </CardTitle>
-                                <CardDescription>
+                                <CardDescription class="line-clamp-2">
                                     {{ agent.description }}
                                 </CardDescription>
                             </div>
                         </div>
-                        <Badge v-if="!agent.is_active" variant="secondary">
-                            inactive
-                        </Badge>
-                    </CardHeader>
-                    <CardContent>
-                        <p class="text-muted-foreground mb-3 line-clamp-2 text-sm">
-                            {{ agent.description }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <Badge
-                                v-for="ds in agent.data_sources"
-                                :key="ds.id"
-                                variant="secondary"
-                                class="text-xs"
-                            >
-                                {{ ds.name }}
+                        <div class="flex items-center gap-2">
+                            <Badge v-if="!agent.is_active" variant="secondary">
+                                inactive
                             </Badge>
-                        </div>
-                        <div class="mt-3 flex items-center justify-between">
-                            <span class="text-muted-foreground text-xs">
-                                {{ agent.tools.length }}
-                                {{ agent.tools.length === 1 ? 'tool' : 'tools' }}
-                            </span>
                             <button
                                 class="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
                                 @click="deleteAgent(agent)"
@@ -148,7 +114,7 @@ function deleteAgent(agent: Agent) {
                                 <Trash2 class="size-4" />
                             </button>
                         </div>
-                    </CardContent>
+                    </CardHeader>
                 </Card>
             </div>
         </div>

@@ -51,6 +51,8 @@ const s3Region = ref('us-east-1');
 const s3AccessKey = ref('');
 const s3SecretKey = ref('');
 const s3Prefix = ref('');
+const s3Endpoint = ref('');
+const s3Url = ref('');
 
 // Test connection state
 const testingConnection = ref(false);
@@ -106,7 +108,7 @@ const currentConfiguration = computed<Record<string, unknown>>(() => {
         return { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value };
     }
     if (selectedType.value === 's3') {
-        return { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+        return { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
     }
     return {};
 });
@@ -128,7 +130,7 @@ watch([dbHost, dbPort, dbDatabase, dbUsername, dbPassword], () => {
 });
 
 // Reset connection result when any S3 config field changes
-watch([s3Bucket, s3Region, s3AccessKey, s3SecretKey, s3Prefix], () => {
+watch([s3Bucket, s3Region, s3AccessKey, s3SecretKey, s3Prefix, s3Endpoint, s3Url], () => {
     connectionResult.value = null;
 });
 
@@ -168,7 +170,7 @@ async function testConnection() {
 
     const configuration = selectedType.value === 'database'
         ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
-        : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+        : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
 
     try {
         const response = await fetch('/data-sources/test-connection', {
@@ -220,7 +222,7 @@ function submit() {
     } else {
         const configuration = selectedType.value === 'database'
             ? { driver: dbDriver.value, host: dbHost.value, port: Number(dbPort.value), database: dbDatabase.value, username: dbUsername.value, password: dbPassword.value }
-            : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined };
+            : { bucket: s3Bucket.value, region: s3Region.value, access_key: s3AccessKey.value, secret_key: s3SecretKey.value, prefix: s3Prefix.value || undefined, endpoint: s3Endpoint.value || undefined, url: s3Url.value || undefined };
 
         router.post('/data-sources', {
             name: name.value,
@@ -581,6 +583,38 @@ function submit() {
                                     type="password"
                                     class="mt-1.5"
                                 />
+                            </div>
+
+                            <div>
+                                <Label for="s3-endpoint">
+                                    Endpoint
+                                    <span class="text-muted-foreground">(optional)</span>
+                                </Label>
+                                <Input
+                                    id="s3-endpoint"
+                                    v-model="s3Endpoint"
+                                    placeholder="e.g. https://s3.us-west-2.amazonaws.com"
+                                    class="mt-1.5"
+                                />
+                                <p class="text-muted-foreground mt-1 text-xs">
+                                    Custom endpoint for S3-compatible services (MinIO, DigitalOcean Spaces, etc.)
+                                </p>
+                            </div>
+
+                            <div>
+                                <Label for="s3-url">
+                                    URL
+                                    <span class="text-muted-foreground">(optional)</span>
+                                </Label>
+                                <Input
+                                    id="s3-url"
+                                    v-model="s3Url"
+                                    placeholder="e.g. https://cdn.example.com"
+                                    class="mt-1.5"
+                                />
+                                <p class="text-muted-foreground mt-1 text-xs">
+                                    Custom base URL for accessing stored files (CDN or public URL).
+                                </p>
                             </div>
 
                             <div>

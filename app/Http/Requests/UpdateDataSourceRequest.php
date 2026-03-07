@@ -35,6 +35,8 @@ class UpdateDataSourceRequest extends FormRequest
             'configuration.access_key' => ['nullable', 'string', 'max:255'],
             'configuration.secret_key' => ['nullable', 'string', 'max:255'],
             'configuration.prefix' => ['nullable', 'string', 'max:1000'],
+            'configuration.endpoint' => ['nullable', 'string', 'url', 'max:1000'],
+            'configuration.url' => ['nullable', 'string', 'url', 'max:1000'],
             'allowed_tables' => ['nullable', 'array'],
             'allowed_tables.*' => ['string', 'max:255'],
         ];

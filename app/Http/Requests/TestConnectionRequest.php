@@ -30,6 +30,8 @@ class TestConnectionRequest extends FormRequest
             'configuration.access_key' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.secret_key' => ['required_if:type,s3', 'string', 'max:255'],
             'configuration.prefix' => ['nullable', 'string', 'max:1000'],
+            'configuration.endpoint' => ['nullable', 'string', 'url', 'max:1000'],
+            'configuration.url' => ['nullable', 'string', 'url', 'max:1000'],
         ];
     }
 }
