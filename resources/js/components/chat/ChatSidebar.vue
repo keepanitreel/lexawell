@@ -99,14 +99,29 @@ function formatTime(dateString: string): string {
 
 const conversationToDelete = ref<Conversation | null>(null);
 const showDeleteDialog = ref(false);
+const openConversationMenuId = ref<number | null>(null);
 
-function confirmDelete(conversation: Conversation) {
+function isConversationMenuOpen(conversationId: number): boolean {
+    return openConversationMenuId.value === conversationId;
+}
+
+function setConversationMenuOpen(
+    conversationId: number,
+    isOpen: boolean,
+): void {
+    openConversationMenuId.value = isOpen ? conversationId : null;
+}
+
+function confirmDelete(conversation: Conversation): void {
+    openConversationMenuId.value = null;
     conversationToDelete.value = conversation;
     showDeleteDialog.value = true;
 }
 
-function deleteConversation() {
-    if (!conversationToDelete.value) return;
+function deleteConversation(): void {
+    if (!conversationToDelete.value) {
+        return;
+    }
 
     router.delete(conversationsDestroy.url(conversationToDelete.value.id), {
         onFinish: () => {
@@ -138,65 +153,91 @@ function deleteConversation() {
                     {{ group.label }}
                 </div>
                 <div class="space-y-0.5 px-1.5">
-                    <Link
+                    <div
                         v-for="conversation in group.conversations"
                         :key="conversation.id"
-                        :href="conversationsShow.url(conversation.id)"
-                        class="group relative flex flex-col gap-0.5 rounded-md px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
-                        :class="{
-                            'bg-primary/10 text-primary':
-                                activeConversationId === conversation.id,
-                            'text-sidebar-foreground':
-                                activeConversationId !== conversation.id,
-                        }"
+                        class="group relative"
+                        data-test="conversation-row"
                     >
-                        <div class="flex items-center justify-between gap-2">
-                            <span
-                                class="min-w-0 flex-1 truncate text-sm font-medium"
-                            >
-                                {{ conversation.title || 'New conversation' }}
-                            </span>
-                            <div class="flex items-center gap-1">
+                        <Link
+                            :href="conversationsShow.url(conversation.id)"
+                            class="flex flex-col gap-0.5 rounded-md px-2.5 py-2 pr-10 text-sm transition-colors hover:bg-sidebar-accent"
+                            :class="{
+                                'bg-primary/10 text-primary':
+                                    activeConversationId === conversation.id,
+                                'text-sidebar-foreground':
+                                    activeConversationId !== conversation.id,
+                            }"
+                        >
+                            <div class="flex items-center justify-between gap-2">
                                 <span
-                                    class="shrink-0 text-xs text-muted-foreground group-hover:hidden"
+                                    class="min-w-0 flex-1 truncate text-sm font-medium"
+                                >
+                                    {{
+                                        conversation.title
+                                            || 'New conversation'
+                                    }}
+                                </span>
+                                <span
+                                    class="shrink-0 text-xs text-muted-foreground transition-opacity md:group-hover:opacity-0"
+                                    :class="{
+                                        'opacity-0':
+                                            isConversationMenuOpen(
+                                                conversation.id,
+                                            ),
+                                    }"
                                 >
                                     {{ formatTime(conversation.updated_at) }}
                                 </span>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <button
-                                            class="hidden size-6 items-center justify-center rounded text-muted-foreground group-hover:flex hover:bg-sidebar-accent hover:text-foreground"
-                                            @click.prevent
-                                        >
-                                            <MoreHorizontal class="size-3.5" />
-                                        </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                        align="end"
-                                        class="w-40"
-                                    >
-                                        <DropdownMenuItem
-                                            class="text-destructive focus:text-destructive"
-                                            @click.prevent="
-                                                confirmDelete(conversation)
-                                            "
-                                        >
-                                            <Trash2 class="mr-2 size-3.5" />
-                                            Delete
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
                             </div>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <Badge
-                                variant="secondary"
-                                class="h-4 px-1.5 text-[10px] font-normal opacity-70"
-                            >
-                                {{ conversation.agent?.name ?? 'Assistant' }}
-                            </Badge>
-                        </div>
-                    </Link>
+                            <div class="flex items-center gap-1.5">
+                                <Badge
+                                    variant="secondary"
+                                    class="h-4 px-1.5 text-[10px] font-normal opacity-70"
+                                >
+                                    {{ conversation.agent?.name ?? 'Assistant' }}
+                                </Badge>
+                            </div>
+                        </Link>
+
+                        <DropdownMenu
+                            :open="isConversationMenuOpen(conversation.id)"
+                            @update:open="
+                                setConversationMenuOpen(
+                                    conversation.id,
+                                    $event,
+                                )
+                            "
+                        >
+                            <DropdownMenuTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="absolute top-2 right-2 z-10 flex size-6 items-center justify-center rounded text-muted-foreground opacity-100 transition-opacity hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-hidden md:opacity-0"
+                                    :class="
+                                        isConversationMenuOpen(conversation.id)
+                                            ? 'md:opacity-100'
+                                            : 'md:group-hover:opacity-100'
+                                    "
+                                    data-test="conversation-menu-trigger"
+                                >
+                                    <MoreHorizontal class="size-3.5" />
+                                    <span class="sr-only">
+                                        Open conversation actions
+                                    </span>
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" class="w-40">
+                                <DropdownMenuItem
+                                    class="text-destructive focus:text-destructive"
+                                    data-test="conversation-menu-delete"
+                                    @select="confirmDelete(conversation)"
+                                >
+                                    <Trash2 class="mr-2 size-3.5" />
+                                    Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
         </div>
